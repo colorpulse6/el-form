@@ -1,4 +1,3 @@
-import React from "react";
 import BrowserOnly from "@docusaurus/BrowserOnly";
 import { ArrowIcon, GithubIcon } from "./Icons";
 import { HeroCode } from "./Code";

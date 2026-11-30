@@ -5,58 +5,58 @@ import { fieldArrayFiles } from "./fieldArray";
 import { autoFormBasicFiles } from "./autoFormBasic";
 import { autoFormThemedFiles } from "./autoFormThemed";
 
-export interface PlaygroundExample {
-  /** URL-hash id, e.g. `/playground#useform`. */
+type PlaygroundExample = {
   id: string;
   label: string;
-  /** One-line description shown above the example. */
-  blurb: string;
-  /** Live Sandpack files. Omit when the example is static-only. */
-  files?: SandpackFiles;
-  /** Raw source shown as a static code block when `files` is absent. */
-  staticCode?: string;
-  /** Note rendered with a static example (e.g. why it isn't live yet). */
-  note?: string;
-}
+  description: string;
+} & (
+  | { kind: "local"; view: "transform" | "generator" }
+  | { kind: "sandpack"; files: SandpackFiles }
+);
 
-// The learning-path examples — all run live in the Sandpack sandbox.
 export const PLAYGROUND_EXAMPLES: PlaygroundExample[] = [
   {
-    id: "useform",
-    label: "useForm",
-    blurb: "Imperative form state with register + validation.",
-    files: useFormQuickStartFiles,
+    id: "schema-transforms", kind: "local", view: "transform", label: "Schema transforms",
+    description: "Edit the form and compare its input with the value your submit handler receives.",
   },
   {
-    id: "validation",
-    label: "Validation",
-    blurb: "Schema-agnostic onChange validation, errors surfaced live.",
-    files: validationFiles,
+    id: "agent-scaffold", kind: "local", view: "generator", label: "Form generator",
+    description: "Describe the fields to generate a React component and its input schema with the El Form MCP generator.",
   },
   {
-    id: "fieldarray",
-    label: "Field array",
-    blurb: "Dynamic rows with useFieldArray (append / remove).",
-    files: fieldArrayFiles,
+    id: "useform", kind: "sandpack", label: "useForm",
+    description: "Edit a custom form with registered inputs and validation.", files: useFormQuickStartFiles,
   },
   {
-    id: "autoform",
-    label: "AutoForm",
-    blurb: "Generate a whole form from a Zod schema.",
-    files: autoFormBasicFiles,
+    id: "validation", kind: "sandpack", label: "Validation",
+    description: "Check field values while the user types.", files: validationFiles,
   },
   {
-    id: "autoform-themed",
-    label: "AutoForm (themed)",
-    blurb: 'Tailwind-free theming: theme="dark" plus classNames slots.',
-    files: autoFormThemedFiles,
+    id: "fieldarray", kind: "sandpack", label: "Field array",
+    description: "Add and remove rows with useFieldArray.", files: fieldArrayFiles,
+  },
+  {
+    id: "autoform", kind: "sandpack", label: "AutoForm",
+    description: "Render a form from a Zod schema.", files: autoFormBasicFiles,
+  },
+  {
+    id: "autoform-themed", kind: "sandpack", label: "Themed AutoForm",
+    description: "Apply a dark preset and a custom submit-button class.", files: autoFormThemedFiles,
   },
 ];
 
-export const DEFAULT_EXAMPLE_ID = PLAYGROUND_EXAMPLES[0].id;
+const DEFAULT_EXAMPLE = PLAYGROUND_EXAMPLES[0];
 
-export function findExample(id: string | null | undefined): PlaygroundExample {
-  return (
-    PLAYGROUND_EXAMPLES.find((e) => e.id === id) ?? PLAYGROUND_EXAMPLES[0]
-  );
+export function exampleForLocation(search: string, hash: string): PlaygroundExample {
+  const query = new URLSearchParams(search).get("example");
+  return PLAYGROUND_EXAMPLES.find(example => example.id === query)
+    ?? PLAYGROUND_EXAMPLES.find(example => "#" + example.id === hash)
+    ?? DEFAULT_EXAMPLE;
+}
+
+export function exampleLink(pathname: string, search: string, hash: string, id: string): string {
+  const query = new URLSearchParams(search);
+  query.set("example", id);
+  const legacyHash = PLAYGROUND_EXAMPLES.some(example => "#" + example.id === hash);
+  return pathname + "?" + query.toString() + (legacyHash ? "" : hash);
 }

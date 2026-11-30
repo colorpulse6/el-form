@@ -61,3 +61,10 @@ jobs:
       - name: Test the packed MCP executable over stdio
         if: matrix.zod == '^3.22.0'
         run: pnpm test:mcp-consumer --skip-build
+
+      - name: Type-check docs and verify the playground in Chromium
+        if: matrix.zod == '^3.22.0'
+        run: |
+          pnpm --filter el-form-docs type-check
+          pnpm --filter el-form-docs exec playwright install --with-deps chromium --only-shell
+          pnpm --filter el-form-docs test:playground

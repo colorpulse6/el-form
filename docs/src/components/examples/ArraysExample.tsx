@@ -16,10 +16,6 @@ export const BasicArrayExample: React.FC = () => {
     alert(`Submitted: ${JSON.stringify(data, null, 2)}`);
   };
 
-  const handleError = (errors: Record<string, string>) => {
-    console.log("Validation errors:", errors);
-  };
-
   const fields = [
     {
       name: "name",
@@ -44,7 +40,7 @@ export const BasicArrayExample: React.FC = () => {
       layout="grid"
       columns={12}
       onSubmit={handleSubmit}
-      onError={handleError}
+      onError={(errors) => console.log("Validation errors:", errors)}
     />
   );
 };
@@ -58,9 +54,7 @@ const contactsSchema = z.object({
         name: z.string().min(1, "Contact name is required"),
         email: z.string().email("Valid email required"),
         phone: z.string().optional(),
-        type: z.enum(["personal", "work", "other"], {
-          required_error: "Please select a contact type",
-        }),
+        type: z.enum(["personal", "work", "other"]),
       })
     )
     .min(1, "At least one contact is required"),
@@ -70,10 +64,6 @@ export const ObjectArrayExample: React.FC = () => {
   const handleSubmit = (data: Record<string, any>) => {
     console.log("Contacts data:", data);
     alert(`Submitted: ${JSON.stringify(data, null, 2)}`);
-  };
-
-  const handleError = (errors: Record<string, string>) => {
-    console.log("Validation errors:", errors);
   };
 
   const fields = [
@@ -100,7 +90,7 @@ export const ObjectArrayExample: React.FC = () => {
       layout="grid"
       columns={12}
       onSubmit={handleSubmit}
-      onError={handleError}
+      onError={(errors) => console.log("Validation errors:", errors)}
     />
   );
 };
@@ -132,10 +122,6 @@ export const NestedArrayExample: React.FC = () => {
     alert(`Submitted: ${JSON.stringify(data, null, 2)}`);
   };
 
-  const handleError = (errors: Record<string, string>) => {
-    console.log("Validation errors:", errors);
-  };
-
   const fields = [
     {
       name: "companyName",
@@ -160,7 +146,7 @@ export const NestedArrayExample: React.FC = () => {
       layout="grid"
       columns={12}
       onSubmit={handleSubmit}
-      onError={handleError}
+      onError={(errors) => console.log("Validation errors:", errors)}
     />
   );
 };

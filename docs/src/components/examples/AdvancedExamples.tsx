@@ -7,9 +7,7 @@ const basePersonSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
   lastName: z.string().min(1, "Last name is required"),
   email: z.string().email("Please enter a valid email"),
-  accountType: z.enum(["personal", "business"], {
-    required_error: "Please select account type",
-  }),
+  accountType: z.enum(["personal", "business"]),
 });
 
 const personalAccountSchema = basePersonSchema.extend({
@@ -35,10 +33,6 @@ export const ConditionalFormExample: React.FC = () => {
   const handleSubmit = (data: Record<string, any>) => {
     console.log("Conditional form data:", data);
     alert(`Account created successfully! Type: ${data.accountType}`);
-  };
-
-  const handleError = (errors: Record<string, string>) => {
-    console.log("Validation errors:", errors);
   };
 
   // Base fields for account type selection
@@ -162,7 +156,7 @@ export const ConditionalFormExample: React.FC = () => {
         layout="grid"
         columns={12}
         onSubmit={accountType ? handleSubmit : handleAccountTypeChange}
-        onError={handleError}
+        onError={(errors) => console.log("Validation errors:", errors)}
         initialValues={{
           firstName: "",
           lastName: "",
@@ -207,15 +201,13 @@ const steps = [
     title: "Preferences",
     schema: z.object({
       newsletter: z.string().min(1, "Please select newsletter preference"),
-      language: z.enum(["en", "es", "fr"], {
-        required_error: "Please select a language",
-      }),
-      experience: z.enum(["beginner", "intermediate", "advanced"], {
-        required_error: "Please select your experience level",
-      }),
+      language: z.enum(["en", "es", "fr"]),
+      experience: z.enum(["beginner", "intermediate", "advanced"]),
     }),
   },
 ];
+
+type StepInput = z.input<(typeof steps)[number]["schema"]>;
 
 export const MultiStepFormExample: React.FC = () => {
   const [currentStep, setCurrentStep] = useState(0);
@@ -234,10 +226,6 @@ export const MultiStepFormExample: React.FC = () => {
       setCurrentStep(0);
       setFormData({});
     }
-  };
-
-  const handleStepError = (errors: Record<string, string>) => {
-    console.log(`Step ${currentStep + 1} validation errors:`, errors);
   };
 
   const goBack = () => {
@@ -384,14 +372,16 @@ export const MultiStepFormExample: React.FC = () => {
         </div>
       </div>
 
-      <AutoForm
+      <AutoForm<StepInput>
         key={currentStep} // Force re-render when step changes
         schema={currentStepConfig.schema}
         fields={getFieldsForStep(currentStep)}
         layout="grid"
         columns={12}
         onSubmit={handleStepSubmit}
-        onError={handleStepError}
+        onError={(errors) =>
+          console.log(`Step ${currentStep + 1} validation errors:`, errors)
+        }
         initialValues={formData}
       />
 

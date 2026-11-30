@@ -105,10 +105,6 @@ export const DefaultErrorExample: React.FC = () => {
     alert(`Submitted: ${JSON.stringify(data, null, 2)}`);
   };
 
-  const handleError = (errors: Record<string, string>) => {
-    console.log("Validation errors:", errors);
-  };
-
   const fields = [
     {
       name: "firstName",
@@ -161,7 +157,7 @@ export const DefaultErrorExample: React.FC = () => {
       layout="grid"
       columns={12}
       onSubmit={handleSubmit}
-      onError={handleError}
+      onError={(errors) => console.log("Validation errors:", errors)}
     />
   );
 };
@@ -173,10 +169,6 @@ export const ElegantErrorExample: React.FC = () => {
     alert(`Submitted: ${JSON.stringify(data, null, 2)}`);
   };
 
-  const handleError = (errors: Record<string, string>) => {
-    console.log("Validation errors:", errors);
-  };
-
   const fields = [
     {
       name: "firstName",
@@ -229,7 +221,7 @@ export const ElegantErrorExample: React.FC = () => {
       layout="grid"
       columns={12}
       onSubmit={handleSubmit}
-      onError={handleError}
+      onError={(errors) => console.log("Validation errors:", errors)}
       customErrorComponent={ElegantErrorComponent}
     />
   );
@@ -242,10 +234,6 @@ export const MinimalErrorExample: React.FC = () => {
     alert(`Submitted: ${JSON.stringify(data, null, 2)}`);
   };
 
-  const handleError = (errors: Record<string, string>) => {
-    console.log("Validation errors:", errors);
-  };
-
   const fields = [
     {
       name: "firstName",
@@ -298,7 +286,7 @@ export const MinimalErrorExample: React.FC = () => {
       layout="grid"
       columns={12}
       onSubmit={handleSubmit}
-      onError={handleError}
+      onError={(errors) => console.log("Validation errors:", errors)}
       customErrorComponent={MinimalErrorComponent}
     />
   );

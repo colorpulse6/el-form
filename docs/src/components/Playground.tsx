@@ -1,102 +1,50 @@
-import React, { useEffect, useState } from "react";
-import CodeBlock from "@theme/CodeBlock";
-import { Sandbox } from "./Sandbox";
-import {
-  PLAYGROUND_EXAMPLES,
-  DEFAULT_EXAMPLE_ID,
-  findExample,
-} from "../sandboxes/registry";
+import { lazy, Suspense } from "react";
+import Link from "@docusaurus/Link";
+import useIsBrowser from "@docusaurus/useIsBrowser";
+import { useLocation } from "@docusaurus/router";
+import { PLAYGROUND_EXAMPLES, exampleForLocation, exampleLink } from "../sandboxes/registry";
+import { TransformPlayground } from "./TransformPlayground";
+import { AgentPlayground } from "./AgentPlayground";
+import styles from "./Playground.module.css";
 
-/**
- * The interactive playground: a left-hand list of examples and a panel that
- * renders the selected one. Live examples mount a <Sandbox>; static-only ones
- * (e.g. AutoForm while its field-gen bug is open) show source. The selection is
- * mirrored to the URL hash so doc sections can deep-link (`/playground#autoform`).
- */
+const Sandbox = lazy(() => import("./Sandbox").then(module => ({ default: module.Sandbox })));
+
 export function Playground() {
-  const [selectedId, setSelectedId] = useState<string>(DEFAULT_EXAMPLE_ID);
-
-  useEffect(() => {
-    const fromQuery = new URLSearchParams(window.location.search).get(
-      "example"
-    );
-    if (fromQuery) setSelectedId(findExample(fromQuery).id);
-  }, []);
-
-  const select = (id: string) => {
-    setSelectedId(id);
-    if (typeof window !== "undefined") {
-      window.history.replaceState(null, "", `?example=${id}`);
-    }
-  };
-
-  const example = findExample(selectedId);
+  const { pathname, search, hash } = useLocation();
+  const isBrowser = useIsBrowser();
+  // The static page and the first hydration render start from the same example.
+  const example = exampleForLocation(isBrowser ? search : "", isBrowser ? hash : "");
 
   return (
-    <div className="row" style={{ margin: 0 }}>
-      <nav
-        className="col col--3"
-        aria-label="Playground examples"
-        style={{ paddingLeft: 0 }}
-      >
-        <ul
-          style={{
-            listStyle: "none",
-            padding: 0,
-            margin: 0,
-            position: "sticky",
-            top: "5rem",
-          }}
-        >
-          {PLAYGROUND_EXAMPLES.map((e) => {
-            const active = e.id === example.id;
-            return (
-              <li key={e.id}>
-                <button
-                  type="button"
-                  onClick={() => select(e.id)}
-                  aria-current={active ? "true" : undefined}
-                  className="button button--block"
-                  style={{
-                    justifyContent: "flex-start",
-                    marginBottom: 6,
-                    background: active
-                      ? "var(--ifm-color-primary)"
-                      : "transparent",
-                    color: active ? "white" : "var(--ifm-font-color-base)",
-                    border: "1px solid var(--ifm-color-emphasis-300)",
-                  }}
-                >
-                  {e.label}
-                </button>
-              </li>
-            );
-          })}
+    <div className={styles.layout}>
+      <nav className={styles.nav} aria-label="Playground examples">
+        <ul className={styles.links}>
+          {PLAYGROUND_EXAMPLES.map(item => (
+            <li key={item.id}>
+              <Link
+                className={styles.link}
+                to={exampleLink(pathname, isBrowser ? search : "", isBrowser ? hash : "", item.id)}
+                aria-current={item.id === example.id ? "page" : undefined}
+              >
+                {item.label}
+              </Link>
+            </li>
+          ))}
         </ul>
       </nav>
-
-      <div className="col col--9">
-        <h2 style={{ marginTop: 0 }}>{example.label}</h2>
-        <p>{example.blurb}</p>
-        {example.files ? (
-          <Sandbox files={example.files} previewHeight={520} />
+      <section key={example.id} className={styles.panel} aria-labelledby="example-heading">
+        <h2 id="example-heading">{example.label}</h2>
+        {example.kind === "sandpack" && <p>{example.description}</p>}
+        {example.kind === "sandpack" ? (
+          <Suspense fallback={<p role="status">Loading code editor…</p>}>
+            <Sandbox files={example.files} previewHeight={520} />
+          </Suspense>
+        ) : example.view === "transform" ? (
+          <TransformPlayground />
         ) : (
-          <>
-            {example.note && (
-              <div
-                className="admonition admonition-info alert alert--info"
-                role="note"
-                style={{ marginBottom: 16, padding: "12px 16px" }}
-              >
-                {example.note}
-              </div>
-            )}
-            <CodeBlock language="tsx" title="App.tsx">
-              {example.staticCode}
-            </CodeBlock>
-          </>
+          <AgentPlayground />
         )}
-      </div>
+      </section>
     </div>
   );
 }

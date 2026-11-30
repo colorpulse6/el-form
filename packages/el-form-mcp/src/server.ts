@@ -6,14 +6,14 @@ import {
   ListToolsRequestSchema, McpError, type CallToolResult, type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import { OVERVIEW, getTopic, listTopics, searchKnowledge } from "./knowledge.js";
-import { fieldSpecInputSchema, fieldsToJsonSchema, scaffoldForm, validateFields } from "./scaffold.js";
+import { fieldSpecInputSchema, fieldsToJsonSchema, scaffoldForm, SCAFFOLD_THEMES, type ScaffoldTheme, validateFields } from "./scaffold.js";
 import { explainErrors, type AgentIssue } from "./diagnostics.js";
 import { checkSchema, issuesFromAjv } from "./schema-check.js";
 
 const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
 const emptyInput = { type: "object", properties: {}, additionalProperties: false } as const;
 const apiNames = ["autoform", "useform"];
-const themes = ["default", "minimal", "dark"];
+const themes = [...SCAFFOLD_THEMES];
 const pathSchema = { type: "array", items: { anyOf: [{ type: "string" }, { type: "integer" }] } };
 const issueProperties = {
   path: pathSchema, code: { type: "string" }, message: { type: "string" }, suggestion: { type: "string" },
@@ -165,7 +165,7 @@ function callTool(name: string, args: Record<string, unknown>): CallToolResult {
       const checked = validateFields(args.fields);
       if (!checked.ok) return requestErrors(checked.issues.map(issue => ({ ...issue, path: ["fields", ...issue.path] })));
       const api = args.api === "useform" ? "useform" : "autoform";
-      const theme = (args.theme ?? "default") as "default" | "minimal" | "dark";
+      const theme = (args.theme ?? "default") as ScaffoldTheme;
       if (api === "useform" && args.theme !== undefined) {
         return requestErrors([{
           path: ["theme"], code: "unsupported_theme", message: "Theme presets apply to AutoForm.",

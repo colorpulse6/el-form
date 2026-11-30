@@ -8,7 +8,8 @@ export { fieldSpecInputSchema, fieldsToJsonSchema, validateFields } from "./fiel
 export type { FieldSpec, FieldSpecIssue, FieldSpecValidation, FieldType } from "./fields.js";
 
 export type ScaffoldApi = "autoform" | "useform";
-export type ScaffoldTheme = "default" | "minimal" | "dark";
+export const SCAFFOLD_THEMES = ["default", "minimal", "dark"] as const;
+export type ScaffoldTheme = (typeof SCAFFOLD_THEMES)[number];
 
 /** Generate an importable schema and accessible React form without executing user input. */
 export function scaffoldForm(

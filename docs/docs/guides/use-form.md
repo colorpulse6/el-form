@@ -15,6 +15,8 @@ import { UseFormExample, UseFormAdvancedExample } from '@site/src/components/exa
 import BrowserOnly from '@docusaurus/BrowserOnly';
 import { Callout } from '@site/src/components/Callout';
 
+import { TransformPlayground } from "@site/src/components/TransformPlayground";
+
 # useForm Guide
 
 The `useForm` hook provides powerful, schema-agnostic form state management. It supports any validation approach: Zod, Yup, Valibot, custom functions, or no validation at all.
@@ -58,7 +60,7 @@ const schema = z.object({
 });
 
 function SignupForm() {
-  const { register, handleSubmit, formState } = useForm<LoginValues>({
+  const { register, handleSubmit, formState } = useForm({
     validators: { onChange: schema },
     defaultValues: { email: "", age: 18 },
   });
@@ -106,6 +108,13 @@ export function OrderForm({ save }: { save: (data: z.output<typeof order>) => Pr
 ```
 
 Typing `"12"` leaves `form.watch("quantity")` as text. Saving sends `{ quantity: 12 }`. An empty field shows the schema message and keeps the form open. The same input/output split applies to `AutoForm` and to programmatic submission.
+
+<details>
+  <summary>Try the schema transform</summary>
+  <TransformPlayground />
+</details>
+
+[Open schema transforms in the playground](/playground?example=schema-transforms)
 
 ### Custom Validation Functions
 

@@ -1,4 +1,3 @@
-import React from "react";
 import { ArrowIcon, GithubIcon } from "./Icons";
 import { InstallCommand } from "./InstallCommand";
 import { LINKS } from "./links";

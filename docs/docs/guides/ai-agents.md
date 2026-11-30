@@ -3,6 +3,8 @@ title: Using El Form with AI agents
 description: Generate an invitation form, check its schema against examples, and test what the user actually submits.
 ---
 
+import { AgentPlayground } from "@site/src/components/AgentPlayground";
+
 # Using El Form with AI agents
 
 Give the agent a concrete acceptance test. For a team invitation, the person entering the form must supply an email address and choose an allowed role. The application must receive the chosen role when the form succeeds. A useful result has three parts: a component that compiles, feedback for an invalid invitation, and a test that captures the submitted invitation.
@@ -43,6 +45,13 @@ export function Invitations({ invite }: { invite: (data: Invitation) => Promise<
   return <GeneratedForm onSubmit={invite} />;
 }
 ```
+
+<details>
+  <summary>Try the form generator</summary>
+  <AgentPlayground />
+</details>
+
+[Open the form generator in the playground](/playground?example=agent-scaffold)
 
 ## Check two samples and repair one
 

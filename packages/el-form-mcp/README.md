@@ -58,6 +58,22 @@ Choose `"api": "useform"` for custom markup. AutoForm accepts the named presets 
 
 [Walkthrough](../../docs/docs/guides/ai-agents.md) · [Tool arguments and result shapes](../../docs/docs/tools/mcp-server.md) · [El Form documentation](https://elform.dev)
 
+## Embed the generator
+
+Import the browser-safe `el-form-mcp/scaffold` entry to use the same field descriptions and TSX as the server. It runs without starting an MCP process.
+
+```ts
+import { fieldsToJsonSchema, scaffoldForm, validateFields } from "el-form-mcp/scaffold";
+
+const result = validateFields([{ name: "email", type: "email" }]);
+if (result.ok) {
+  const tsx = scaffoldForm(result.fields, "autoform", "dark");
+  const schema = fieldsToJsonSchema(result.fields);
+}
+```
+
+The [form generator playground](https://elform.dev/playground?example=agent-scaffold) uses this entry.
+
 ## Development
 
 ```sh

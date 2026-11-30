@@ -4,6 +4,15 @@
   "description": "Model Context Protocol (MCP) server that exposes El Form docs and code generation to AI agents.",
   "type": "module",
   "main": "dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./scaffold": {
+      "types": "./dist/scaffold.d.ts",
+      "import": "./dist/scaffold.js"
+    },
+    "./package.json": "./package.json",
+    "./dist/*": "./dist/*"
+  },
   "bin": {
     "el-form-mcp": "dist/index.js"
   },

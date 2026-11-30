@@ -21,6 +21,8 @@ Key facts:
 - `el-form-core`: framework-agnostic validation engine (build your own bindings).
 
 ## Docs
+- [Schema transform playground](https://elform.dev/playground?example=schema-transforms): Inspect actual editable input and the parsed submission.
+- [Form generator playground](https://elform.dev/playground?example=agent-scaffold): Edit field descriptions, copy the generated TSX and inspect its JSON Schema.
 - [Introduction](https://elform.dev/docs/intro): What El Form is and when to use AutoForm vs useForm.
 - [Quick Start](https://elform.dev/docs/quick-start): Build your first form in a few minutes.
 - [Installation](https://elform.dev/docs/installation): Choosing a package, optional validators, styling.

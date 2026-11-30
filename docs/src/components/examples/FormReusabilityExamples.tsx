@@ -177,7 +177,7 @@ function HybridField<T extends Record<string, any>>({
 export const ContextPatternExample: React.FC = () => {
   const form = useForm({
     schema: userSchema,
-    initialValues: {
+    defaultValues: {
       firstName: "",
       lastName: "",
       email: "",
@@ -227,7 +227,7 @@ export const ContextPatternExample: React.FC = () => {
 export const FormPassingExample: React.FC = () => {
   const form = useForm({
     schema: userSchema,
-    initialValues: {
+    defaultValues: {
       firstName: "",
       lastName: "",
       email: "",
@@ -285,7 +285,7 @@ export const FormPassingExample: React.FC = () => {
 export const HybridPatternExample: React.FC = () => {
   const form = useForm({
     schema: userSchema,
-    initialValues: {
+    defaultValues: {
       firstName: "",
       lastName: "",
       email: "",

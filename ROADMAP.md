@@ -106,9 +106,10 @@ Detail lives in the linked docs.
 
 **User-proposed:**
 
-- [ ] **Sandboxes / interactive playground** — live, embeddable el-form examples (docs +
-      marketing). Old `docs-sandbox` branch (PR #55, **closed**) is stale; start fresh, use
-      only for direction.
+- [x] **Sandboxes / interactive playground**, December 1 local branch. The playground embeds
+      local schema-transform and MCP field-generator examples alongside the five editable
+      Sandpack starters. The same local examples appear in the [useForm](docs/docs/guides/use-form.md)
+      and [agent](docs/docs/guides/ai-agents.md) guides.
 - [ ] **React Query integration** — first-class data-fetching/mutation story. Old
       `react-query-support` branch (PR #10, **closed**) is stale; restart fresh. (Moved from
       *parked* to active candidate.)

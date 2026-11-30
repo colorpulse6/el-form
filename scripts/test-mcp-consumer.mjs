@@ -37,6 +37,7 @@ function writeClient() {
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { fieldsToJsonSchema, scaffoldForm, SCAFFOLD_THEMES, validateFields } from "el-form-mcp/scaffold";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const root = process.cwd();
@@ -74,6 +75,11 @@ try {
   });
   assert.equal(scaffolded.isError, false);
   const generated = scaffolded.structuredContent;
+  const spec = validateFields([{ name: "role", type: "select", options: ["owner", "member"] }]);
+  assert.equal(spec.ok, true);
+  assert.ok(SCAFFOLD_THEMES.includes("minimal"));
+  assert.deepEqual(fieldsToJsonSchema(spec.fields), generated.schema);
+  assert.equal(scaffoldForm(spec.fields, "autoform", "minimal"), generated.code);
   assert.equal(generated.api, "autoform");
   assert.equal(generated.theme, "minimal");
   assert.equal(typeof generated.code, "string");
