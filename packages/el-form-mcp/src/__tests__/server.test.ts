@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer } from "../server.js";
@@ -21,16 +22,20 @@ afterAll(async () => {
   await client.close();
 });
 
-function firstText(result: any): string {
-  return result.content[0].text as string;
+function firstText(result: Awaited<ReturnType<Client["callTool"]>>): string {
+  const first = Array.isArray(result.content) ? result.content[0] : undefined;
+  if (first?.type !== "text") throw new Error("Missing text response");
+  return first.text;
 }
 
 describe("el-form-mcp server", () => {
-  it("advertises all five tools", async () => {
+  it("advertises documentation, scaffolding and verification tools", async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     expect(names).toEqual(
       [
+        "el_form_explain_validation_error",
+        "el_form_validate_schema",
         "el_form_get_topic",
         "el_form_list_topics",
         "el_form_overview",
@@ -83,5 +88,92 @@ describe("el-form-mcp server", () => {
       arguments: { fields: [] },
     });
     expect(res.isError).toBe(true);
+  });
+});
+
+describe("agent verification workflow", () => {
+  it("scaffolds a themed form, checks a sample and explains the failure", async () => {
+    const generated = await client.callTool({
+      name: "el_form_scaffold_form",
+      arguments: { fields: [{ name: "role", type: "select", options: ["owner", "member"] }], theme: "dark" },
+    });
+    expect(generated.isError).toBeFalsy();
+    expect(generated.structuredContent).toMatchObject({ api: "autoform", theme: "dark" });
+    const result = generated.structuredContent as { code: string; schema: object };
+    expect(result.code).toContain('theme="dark"');
+    const bad = await client.callTool({
+      name: "el_form_validate_schema",
+      arguments: { schema: result.schema, sample: { role: "guest" } },
+    });
+    expect(bad.isError).toBeFalsy();
+    expect(bad.structuredContent).toMatchObject({
+      valid: false, stage: "sample", issues: [expect.objectContaining({ path: ["role"] })],
+    });
+    const explanation = await client.callTool({
+      name: "el_form_explain_validation_error",
+      arguments: { issues: (bad.structuredContent as { issues: unknown[] }).issues },
+    });
+    expect(explanation.structuredContent).toMatchObject({
+      issues: [expect.objectContaining({ path: ["role"], suggestion: expect.stringContaining('"member"') })],
+    });
+    const fixed = await client.callTool({
+      name: "el_form_validate_schema",
+      arguments: { schema: result.schema, sample: { role: "owner" } },
+    });
+    expect(fixed.structuredContent).toEqual({ valid: true, stage: "sample", issues: [] });
+  });
+
+  it("returns machine-readable diagnostics for malformed calls", async () => {
+    for (const args of [
+      { fields: [{ name: "x" }], api: "useFormTypo" },
+      { fields: [{ name: "x" }], api: "useform", theme: "dark" },
+      { fields: [{ name: "x" }, { name: "x" }] },
+    ]) {
+      const result = await client.callTool({ name: "el_form_scaffold_form", arguments: args });
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toMatchObject({
+        issues: [expect.objectContaining({ code: expect.any(String), path: expect.any(Array), suggestion: expect.any(String) })],
+      });
+    }
+  });
+
+  it("offers a reusable prompt with the same tool names the server advertises", async () => {
+    const { prompts } = await client.listPrompts();
+    expect(prompts.map(prompt => prompt.name)).toContain("el_form_build_and_verify");
+    const prompt = await client.getPrompt({ name: "el_form_build_and_verify", arguments: { task: "An order form" } });
+    const message = prompt.messages[0].content;
+    expect(message.type === "text" && message.text).toContain("An order form");
+    expect(message.type === "text" && message.text).toContain("el_form_validate_schema");
+  });
+});
+
+describe("published documentation contracts", () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const documents = [
+    read("../../README.md"),
+    read("../../../../docs/docs/tools/mcp-server.md"),
+    read("../../../../docs/static/llms-full.txt"),
+  ];
+  it("documents each advertised tool and prompt in all three references", async () => {
+    const { tools } = await client.listTools();
+    const { prompts } = await client.listPrompts();
+    for (const { name } of [...tools, ...prompts]) {
+      for (const document of documents) expect(document).toContain(name);
+    }
+  });
+
+  it("runs the guide's JSON examples against the installed tool contract", async () => {
+    const guide = read("../../../../docs/docs/guides/ai-agents.md");
+    const examples = [...guide.matchAll(/```json\n([\s\S]*?)\n```/g)].map(match => JSON.parse(match[1]));
+    expect(examples.length).toBe(2);
+    const scaffold = await client.callTool({ name: "el_form_scaffold_form", arguments: examples[0] });
+    expect(scaffold.isError).toBeFalsy();
+    const schema = (scaffold.structuredContent as { schema: object }).schema;
+    const check = (sample: object) => client.callTool({ name: "el_form_validate_schema", arguments: { schema, sample } });
+    expect((await check(examples[1])).structuredContent).toMatchObject({
+      valid: false, stage: "sample", issues: [expect.objectContaining({ path: ["role"] })],
+    });
+    expect((await check({ ...examples[1], role: "member" })).structuredContent)
+      .toEqual({ valid: true, stage: "sample", issues: [] });
   });
 });

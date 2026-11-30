@@ -137,8 +137,10 @@ Detail lives in the linked docs.
 **From the agent-first positioning**
 ([`strategy/2026-06-09-agent-first-positioning.md`](docs/superpowers/strategy/2026-06-09-agent-first-positioning.md)):
 
-- [ ] **D1 — Agent-first design principle** — fix `Path` perf (= A), expand `el-form-mcp`,
-      ship an "el-form with AI agents" guide.
+- [x] **D1 — Agent-first development** implemented on the December 1 local branch.
+      The MCP generates typed forms and a portable input schema, checks examples and returns field-level repair suggestions.
+      The [agent walkthrough](docs/docs/guides/ai-agents.md) exercises an invalid invitation and a valid submission.
+      The earlier path performance change is tracked under A.
 - [ ] **D2 — Preset AutoForm styles** — official themes + bring-your-own design API
       (`componentMap` is the seed).
 - [ ] **D3 — Community form-design marketplace/dashboard** — *separate product, parked.*

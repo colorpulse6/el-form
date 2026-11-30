@@ -17,6 +17,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -68,7 +69,43 @@ function tarballFor(packageName) {
   return tarball;
 }
 
-function writeConsumer(zodVersion) {
+async function generateConsumerForms() {
+  if (!skipBuild) run("pnpm", ["--filter", "el-form-mcp", "run", "build"]);
+  const mcpDir = join(root, "packages", "el-form-mcp");
+  const fromMcp = createRequire(join(mcpDir, "package.json"));
+  const { Client } = fromMcp("@modelcontextprotocol/sdk/client/index.js");
+  const { StdioClientTransport } = fromMcp("@modelcontextprotocol/sdk/client/stdio.js");
+  const client = new Client({ name: "el-form-package-check", version: "1.0.0" });
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [join(mcpDir, "dist", "index.js")],
+    stderr: "inherit",
+  });
+  const fields = [
+    { name: "email", type: "email" }, { name: "password", type: "password" },
+    { name: "seats", type: "number" }, { name: "accept", type: "checkbox" },
+    { name: "role", type: "select", options: ["member", "owner"] },
+    { name: "day", type: "date", optional: true }, { name: "url", type: "url", optional: true },
+    { name: "phone", type: "tel", optional: true }, { name: "notes", type: "textarea", optional: true },
+    { name: "nickname", type: "text", optional: true },
+  ];
+  try {
+    await client.connect(transport);
+    const forms = {};
+    for (const api of ["autoform", "useform"]) {
+      const result = await client.callTool({ name: "el_form_scaffold_form", arguments: { fields, api } });
+      if (result.isError || typeof result.structuredContent?.code !== "string") {
+        throw new Error("Failed to generate the " + api + " consumer fixture.");
+      }
+      forms[api] = result.structuredContent.code;
+    }
+    return forms;
+  } finally {
+    await client.close();
+  }
+}
+
+function writeConsumer(zodVersion, forms) {
   rmSync(consumer, { recursive: true, force: true });
   mkdirSync(consumer, { recursive: true });
   const localPackages = Object.fromEntries(
@@ -107,14 +144,32 @@ function writeConsumer(zodVersion) {
       moduleResolution: "Bundler",
       skipLibCheck: true,
     },
-    include: ["index.tsx"],
+    include: ["*.tsx"],
   });
+  for (const [api, code] of Object.entries(forms)) {
+    writeFileSync(join(consumer, api + ".tsx"), code);
+  }
   writeFileSync(
     join(consumer, "index.tsx"),
     `import { AutoForm } from "el-form-react-components";
 import { AutoForm as UmbrellaAutoForm, useForm as umbrellaUseForm } from "el-form-react";
 import { useForm } from "el-form-react-hooks";
 import { z } from "zod";
+import { schema as generated, GeneratedForm } from "./autoform";
+
+const validRole: z.output<typeof generated>["role"] = "owner";
+// @ts-expect-error Only the generated options are valid submit values.
+const badRole: z.output<typeof generated>["role"] = "guest";
+// @ts-expect-error Field types in the callback must remain specific.
+const badEmail: z.output<typeof generated>["email"] = 42;
+export function GeneratedConsumer() {
+  void [validRole, badRole, badEmail];
+  return <GeneratedForm onSubmit={({ day, seats }) => {
+    const optionalDay: string | undefined = day;
+    const count: number = seats;
+    void [optionalDay, count];
+  }} />;
+}
 
 export type UmbrellaStyles = typeof import("el-form-react/styles.css");
 export type ComponentStyles = typeof import("el-form-react-components/styles.css");
@@ -219,8 +274,9 @@ console.log("runtime passed");
 
 try {
   packPackages();
+  const forms = await generateConsumerForms();
   for (const zodVersion of zodVersions) {
-    writeConsumer(zodVersion);
+    writeConsumer(zodVersion, forms);
     process.stdout.write(`\n== Installed consumer: Zod ${zodVersion}, TypeScript 5.2.2 ==\n`);
     run(
       "pnpm",
@@ -234,8 +290,9 @@ try {
     );
     run("pnpm", ["exec", "tsc", "--noEmit", "--project", "tsconfig.json"], consumer);
     run("node", ["runtime.mjs"], consumer);
+    run("node", [join(root, "scripts", "generated-consumer-runtime.cjs"), consumer], consumer);
   }
-  process.stdout.write("\nP8 installed-consumer compatibility passed.\n");
+  process.stdout.write("\nParsed submit and generated form compatibility passed.\n");
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

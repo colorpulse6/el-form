@@ -126,7 +126,7 @@ const DefaultField: React.FC<AutoFormFieldProps> = ({
         <textarea
           id={fieldId}
           name={name}
-          value={value || ""}
+          value={value ?? ""}
           onChange={onChange}
           onBlur={onBlur}
           ref={inputRef}
@@ -145,7 +145,7 @@ const DefaultField: React.FC<AutoFormFieldProps> = ({
         <select
           id={fieldId}
           name={name}
-          value={value || ""}
+          value={value ?? ""}
           onChange={onChange}
           onBlur={onBlur}
           ref={inputRef}
@@ -166,7 +166,7 @@ const DefaultField: React.FC<AutoFormFieldProps> = ({
           id={fieldId}
           name={name}
           type={type}
-          value={value || ""}
+          value={value ?? ""}
           onChange={onChange}
           onBlur={onBlur}
           ref={inputRef}
@@ -728,6 +728,7 @@ export function AutoForm<
   validators,
   fieldValidators,
   validateOn = "onSubmit",
+  noValidate,
   submitButtonProps,
   resetButtonProps,
 }: AutoFormProps<TInput, TOutput>) {
@@ -891,12 +892,9 @@ export function AutoForm<
       data-el-form-theme={theme && theme !== "default" ? theme : undefined}
     >
       <form
+        noValidate={noValidate}
         className={classNames?.form}
-        onSubmit={handleSubmit(
-          (data) => onSubmit(data),
-          onError ||
-            ((errors) => console.error("Form validation errors:", errors))
-        )}
+        onSubmit={handleSubmit(onSubmit, onError)}
       >
         {/* Error Summary Component */}
         <ErrorComponent
@@ -1000,12 +998,9 @@ export function AutoForm<
         data-el-form-theme={theme && theme !== "default" ? theme : undefined}
       >
         <form
+          noValidate={noValidate}
           className={classNames?.form}
-          onSubmit={handleSubmit(
-            (data) => onSubmit(data),
-            onError ||
-              ((errors) => console.error("Form validation errors:", errors))
-          )}
+          onSubmit={handleSubmit(onSubmit, onError)}
         >
           {/* Error Summary Component */}
           <ErrorComponent

@@ -17,6 +17,7 @@
     "test": "pnpm -r run test",
     "lint": "pnpm -r run lint",
     "test:consumer": "node scripts/p8-installed-consumer.mjs",
+    "test:mcp-consumer": "node scripts/test-mcp-consumer.mjs",
     "changeset": "changeset",
     "changeset:add": "changeset add",
     "changeset:status": "changeset status",

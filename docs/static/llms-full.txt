@@ -4,7 +4,7 @@ El Form is a TypeScript-first, schema-agnostic React form library. Two APIs cove
 full range from "generate a form for me" to "give me total control":
 
 - **AutoForm** — render a complete, validated, styled form straight from a schema.
-- **useForm** — a React Hook Form–compatible hook for fully custom forms.
+- **useForm** — a hook for custom React forms with register, handleSubmit and formState.
 
 Validation is pluggable: Zod (v3 or v4), Yup, Valibot, a custom function, or none.
 This document is self-contained: an agent can read it and use El Form correctly
@@ -35,7 +35,7 @@ npm install yup
 npm install valibot
 ```
 
-Peer requirement: React 18+ (the hooks API works with React 16.8+).
+Use React 18+ for the generated examples, which can use React.useId.
 
 --------------------------------------------------------------------------------
 ## Packages
@@ -61,14 +61,8 @@ const schema = z.object({
   message: z.string().min(10, "Message too short"),
 });
 
-export function ContactForm() {
-  return (
-    <AutoForm
-      schema={schema}
-      onSubmit={(data) => console.log("valid:", data)}
-      onError={(errors) => console.log("invalid:", errors)}
-    />
-  );
+export function ContactForm({ onSubmit }: { onSubmit: (data: z.output<typeof schema>) => void }) {
+  return <AutoForm schema={schema} onSubmit={onSubmit} />;
 }
 ```
 
@@ -93,7 +87,7 @@ export function ContactForm() {
 
 Common field config keys: `name`, `type` ("text" | "email" | "password" |
 "number" | "textarea" | "select" | ...), `label`, `placeholder`, `colSpan`,
-`required`, `min`, `max`, `rows`, `options` (for selects).
+`required`, and `options` (for selects, use objects like { label: "Member", value: "member" }). Numeric and length constraints belong in the schema.
 
 ### Custom error component
 
@@ -127,14 +121,14 @@ const schema = z.object({
   password: z.string().min(8),
 });
 
-export function LoginForm() {
+export function LoginForm({ signIn }: { signIn: (data: z.output<typeof schema>) => Promise<void> }) {
   const { register, handleSubmit, formState } = useForm({
     validators: { onChange: schema },
     defaultValues: { email: "", password: "" },
   });
 
   return (
-    <form onSubmit={handleSubmit((data) => console.log(data))}>
+    <form onSubmit={handleSubmit(signIn)}>
       <input {...register("email")} placeholder="Email" />
       {formState.errors.email && <span>{formState.errors.email}</span>}
 
@@ -210,8 +204,8 @@ const form = useForm({ validators: { onChange: valibotSchema } });
 // Custom function — return a message string (or undefined when valid)
 const form = useForm({
   validators: {
-    onChange: ({ values }) =>
-      values.email?.includes("@") ? undefined : "Invalid email",
+    onSubmit: ({ value }: { value: { email: string } }) =>
+      value.email.includes("@") ? undefined : { fields: { email: "Invalid email" } },
   },
 });
 
@@ -223,59 +217,31 @@ const form = useForm({ defaultValues: { email: "" } });
 ## Error handling
 
 ```tsx
-const { setError, clearErrors, formState } = useForm();
-
-setError("email", "This email is already taken"); // field error
-setError("general", "Something went wrong");        // form-level error
-clearErrors("email"); // clear one
-clearErrors();        // clear all
-
-// API errors on submit
-const onSubmit = async (data) => {
-  try {
-    await submit(data);
-  } catch (err) {
-    if (err.fieldErrors) {
-      Object.entries(err.fieldErrors).forEach(([f, m]) => setError(f, m as string));
-    } else {
-      setError("general", "Submission failed. Please try again.");
-    }
-  }
-};
+const { setError, clearErrors } = useForm({ defaultValues: { email: "" } });
+setError("email", "This email is already taken");
+clearErrors("email");
+clearErrors();
 ```
 
 --------------------------------------------------------------------------------
 ## Reusable field components
 
 ```tsx
-import { FormProvider, useFormContext } from "el-form-react-hooks";
+import { FormProvider, useForm, useFormContext } from "el-form-react-hooks";
 
-function Field({ name, label }) {
-  const { register, formState } = useFormContext();
-  return (
-    <label>
-      {label}
-      <input {...register(name)} />
-      {formState.errors[name] && <span>{formState.errors[name]}</span>}
-    </label>
-  );
+function EmailField() {
+  const { form } = useFormContext<{ email: string }>();
+  return <label>Email <input type="email" {...form.register("email")} /></label>;
 }
 
 function App() {
   const form = useForm({ defaultValues: { email: "" } });
-  return (
-    <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit(console.log)}>
-        <Field name="email" label="Email" />
-      </form>
-    </FormProvider>
-  );
+  return <FormProvider form={form}><EmailField /></FormProvider>;
 }
 ```
 
-Three reusability patterns are supported: **context** (`FormProvider` +
-`useFormContext`), **prop-passing** (`<Field form={form} />`), and **hybrid**
-(`form || useFormContext()`).
+Use a separate prop-based field when the component should work without a provider.
+Inside a provider, useField and useFormSelector subscribe to reactive changes.
 
 --------------------------------------------------------------------------------
 ## Reactive hooks (inside `<FormProvider>`)
@@ -323,6 +289,50 @@ Notes: `values` replaces the **whole** value object (full shape, not a partial
 patch); `isDirty` is measured against `defaultValues`, not the latest `values`;
 don't put `File`/`Blob` in reactive `values` (deep-compare can't tell two files
 apart).
+
+--------------------------------------------------------------------------------
+## Schema transforms
+
+On the P8 implementation, form state uses the schema's input type. Passing a
+schema to useForm or AutoForm makes its parsed output available on valid submission.
+
+```tsx
+const schema = z.object({ seats: z.string().regex(/^\d+$/).transform(Number) });
+const form = useForm({ schema, defaultValues: { seats: "3" } });
+const save = form.handleSubmit(({ seats }) => {
+  seats.toFixed(0); // number
+});
+```
+
+Use form.watch("seats") to read the editable string. The success branch of
+await form.submitAsync() contains the parsed output in data. A failed parse
+yields field errors and blocks the success callback. Async transforms are awaited.
+
+--------------------------------------------------------------------------------
+## Build and verify a form with MCP
+
+A stdio client can start the published server with npx -y el-form-mcp. For this
+checkout's development tools, build with pnpm --filter el-form-mcp build and
+start node /absolute/path/to/el-form/packages/el-form-mcp/dist/index.js. Call
+tools/list to see what the installed server offers.
+
+- el_form_overview, el_form_list_topics, el_form_get_topic and el_form_search serve the bundled API reference.
+- el_form_scaffold_form accepts fields, an optional api ("autoform" or "useform"), and an optional AutoForm theme. It returns structuredContent.code and structuredContent.schema. The generated module exports GeneratedForm and schema. Pass an onSubmit callback to GeneratedForm. Import React 18+ for the generated custom controls.
+- el_form_validate_schema accepts {schema, sample?} and returns {valid, stage, issues}. A sample may be any JSON value, including null. Omit sample to check the schema only.
+- el_form_explain_validation_error accepts {errors} for El Form's flat strings or {issues} for a structured issue list. Each returned issue has path, code, message and suggestion.
+- The el_form_build_and_verify prompt accepts {task} and walks through generation, verification and repair.
+
+Example scaffold request:
+
+```json
+{"api":"autoform","theme":"dark","fields":[{"name":"email","type":"email"},{"name":"role","type":"select","options":["owner","member"]}]}
+```
+
+Check the returned schema with {"email":"sam@example.org","role":"viewer"}. Look
+for valid=false and an issue at ["role"]. Replace viewer with member and repeat.
+Then compile the generated TSX in the consumer, render it and assert the actual
+onSubmit payload. Custom transforms and arbitrary business rules need application
+tests. Guide: https://elform.dev/docs/guides/ai-agents
 
 --------------------------------------------------------------------------------
 ## Links

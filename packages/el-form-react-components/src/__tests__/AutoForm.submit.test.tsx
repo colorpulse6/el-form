@@ -44,6 +44,16 @@ describe("AutoForm submit", () => {
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ email: "a@b.com", name: "Ada" });
   });
 
+  it("displays and submits zero in a generated number field", async () => {
+    const save = vi.fn();
+    render(<AutoForm schema={z.object({ seats: z.number() })} initialValues={{ seats: 2 }} onSubmit={save} />);
+    const input = screen.getByRole("spinbutton", { name: "Seats" }) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "0" } });
+    expect(input.value).toBe("0");
+    fireEvent.click(screen.getByRole("button", { name: /submit/i }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ seats: 0 }));
+  });
+
   it("calls onError on invalid submit", async () => {
     const onSubmit = vi.fn();
     const onError = vi.fn();
@@ -51,6 +61,18 @@ describe("AutoForm submit", () => {
     fireEvent.click(screen.getByRole("button", { name: /submit/i }));
     await waitFor(() => expect(onError).toHaveBeenCalled());
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("shows expected field errors without writing them to the console", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(<AutoForm schema={schema} noValidate onSubmit={() => {}} />);
+      fireEvent.click(screen.getByRole("button", { name: /submit/i }));
+      await screen.findAllByRole("alert");
+      expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it("runs the AutoForm callback for both programmatic submit methods", async () => {

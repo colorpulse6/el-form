@@ -16,14 +16,15 @@ components for `useForm`, or plug custom components into `AutoForm`.
 
 ## Reusable fields with `useFormContext`
 
-Wrap a form in `FormProvider` and any child can pull `register` and `formState`
-from context. This lets you build a field once and reuse it everywhere:
+Wrap a form in `FormProvider` and any child can pull the `form` instance from
+context. This lets you build a field once and reuse it everywhere:
 
 ```tsx
 import { useForm, FormProvider, useFormContext } from "el-form-react-hooks";
 
 function TextField({ name, label, ...props }) {
-  const { register, formState } = useFormContext();
+  const { form } = useFormContext();
+  const { register, formState } = form;
   return (
     <div className="field">
       <label>{label}</label>
@@ -54,15 +55,13 @@ so you render it directly.
 
 ## Prop-passing instead of context
 
-If you'd rather not use context, pass the form instance down as a prop. The same
-component can support both by falling back to context:
+If you'd rather not use context, pass the form instance down as a prop. Keep
+this component separate from the context version because `useFormContext()`
+throws outside `FormProvider`:
 
 ```tsx
-import { useFormContext } from "el-form-react-hooks";
-
 function TextField({ name, label, form, ...props }) {
-  const ctx = useFormContext();
-  const { register, formState } = form ?? ctx;
+  const { register, formState } = form;
   return (
     <div className="field">
       <label>{label}</label>

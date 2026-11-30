@@ -549,7 +549,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
 
       return isCheckbox
         ? { ...baseProps, checked: Boolean(fieldValue) }
-        : { ...baseProps, value: fieldValue || "" };
+        : { ...baseProps, value: fieldValue };
     },
     [
       defaultValues,

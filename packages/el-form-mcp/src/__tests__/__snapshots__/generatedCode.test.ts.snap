@@ -1,0 +1,42 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`generated form quality gates > keeps the representative AutoForm scaffold as an intentional golden output 1`] = `
+"import { AutoForm } from "el-form-react-components";
+import "el-form-react-components/styles.css";
+import { z } from "zod";
+
+export const generatedFormSchema = z.object({
+  "fullName": z.string().min(1, "Full name is required"),
+  "seats": z.number(),
+  "plan": z.enum(["starter", "Pro {plus}, \\"quoted\\"!"] as const),
+  "agree": z.boolean(),
+});
+export { generatedFormSchema as schema };
+
+export interface GeneratedFormProps {
+  onSubmit: (data: z.output<typeof generatedFormSchema>) => void | Promise<void>;
+}
+
+export function GeneratedForm({ onSubmit }: GeneratedFormProps) {
+  return (
+    <AutoForm
+      schema={generatedFormSchema}
+      initialValues={{
+        "fullName": "",
+        "seats": undefined,
+        "plan": "starter",
+        "agree": false,
+      }}
+      fields={[
+        { name: "fullName", label: "Full name", type: "text" },
+        { name: "seats", label: "Seats", type: "number" },
+        { name: "plan", label: "Plan", type: "select", options: [{"value":"starter","label":"starter"},{"value":"Pro {plus}, \\"quoted\\"!","label":"Pro {plus}, \\"quoted\\"!"}] },
+        { name: "agree", label: "Accept terms", type: "checkbox" },
+      ]}
+      theme="dark"
+      noValidate
+      onSubmit={onSubmit}
+    />
+  );
+}"
+`;

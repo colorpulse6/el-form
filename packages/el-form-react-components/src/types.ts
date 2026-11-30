@@ -120,6 +120,7 @@ export type FieldType =
   | "checkbox"
   | "date"
   | "url"
+  | "tel"
   | "discriminatedUnion";
 
 export type ComponentMap = Partial<
@@ -149,6 +150,8 @@ export interface AutoFormProps<
   validators?: ValidatorConfig;
   fieldValidators?: Partial<Record<keyof TInput, ValidatorConfig>>;
   validateOn?: "onChange" | "onBlur" | "onSubmit" | "manual";
+  /** Let the schema handle invalid native inputs and render its field messages. */
+  noValidate?: boolean;
   submitButtonProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
   resetButtonProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
 }

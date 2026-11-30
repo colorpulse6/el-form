@@ -14,15 +14,17 @@ keywords:
 
 One of El Form's key strengths is supporting multiple patterns for building reusable form components. Different teams have different preferences, and El Form accommodates them all.
 
-## The Three Patterns
+## Three Patterns
 
 El Form supports three distinct patterns for component reusability:
 
 1. **Context Pattern** - Components get form instance from React context
 2. **Prop-Passing Pattern** - Form instance is passed explicitly as props
-3. **Hybrid Pattern** - Components work with both approaches
+3. **Hybrid Pattern** - A wrapper chooses a prop-based component or a separate
+   context consumer.
 
-Each pattern has trade-offs in terms of simplicity, testability, and team preferences.
+`useFormContext()` deliberately throws outside `FormProvider`, so a hybrid must
+keep its provider consumer in a separate component.
 
 ## Context Pattern
 
@@ -34,7 +36,8 @@ This pattern uses React Context to provide the form instance to child components
 import { FormProvider, useFormContext } from "el-form-react-hooks";
 
 function EmailField() {
-  const { register, formState } = useFormContext();
+  const { form } = useFormContext<{ email: string; password: string }>();
+  const { register, formState } = form;
 
   return (
     <div>
@@ -48,7 +51,8 @@ function EmailField() {
 }
 
 function PasswordField() {
-  const { register, formState } = useFormContext();
+  const { form } = useFormContext<{ email: string; password: string }>();
+  const { register, formState } = form;
 
   return (
     <div>
@@ -105,7 +109,8 @@ function FormField({
   placeholder,
   required,
 }: FieldProps) {
-  const { register, formState } = useFormContext();
+  const { form } = useFormContext();
+  const { register, formState } = form;
   const error = formState.errors[name];
   const isTouched = formState.touched[name];
 
@@ -177,7 +182,7 @@ This pattern explicitly passes the form instance as a prop to each component. It
 interface FormFieldProps {
   name: string;
   label: string;
-  form: FormInstance;
+  form: UseFormReturn<Record<string, any>>;
   type?: string;
   placeholder?: string;
 }
@@ -186,7 +191,7 @@ function EmailField({
   form,
   label = "Email",
 }: {
-  form: FormInstance;
+  form: UseFormReturn<Record<string, any>>;
   label?: string;
 }) {
   const { register, formState } = form;
@@ -206,7 +211,7 @@ function PasswordField({
   form,
   label = "Password",
 }: {
-  form: FormInstance;
+  form: UseFormReturn<Record<string, any>>;
   label?: string;
 }) {
   const { register, formState } = form;
@@ -249,16 +254,18 @@ function LoginForm() {
 The prop-passing pattern works well for generic components:
 
 ```typescript
-interface FormFieldProps<T = any> {
-  name: string;
+import type { Path, UseFormReturn } from "el-form-react-hooks";
+
+interface FormFieldProps<T extends Record<string, any> = Record<string, any>> {
+  name: Path<T>;
   label: string;
-  form: FormInstance<T>;
+  form: UseFormReturn<T>;
   type?: string;
   placeholder?: string;
   required?: boolean;
 }
 
-function FormField<T>({
+function FormField<T extends Record<string, any>>({
   name,
   label,
   form,
@@ -326,150 +333,47 @@ const form = useForm<LoginForm>({ /* ... */ });
 
 ## Hybrid Pattern
 
-The hybrid pattern combines both approaches, making components that work with either pattern. This gives teams the flexibility to choose what works best for each situation.
+### One call site, unconditional hooks
 
-### Implementation
+Use a shared prop-based field plus a separate provider consumer. The outer
+wrapper chooses which component to render before either one calls a hook:
 
-```typescript
-interface FormFieldProps {
-  name: string;
-  label: string;
-  form?: FormInstance; // Optional - will fall back to context
-  type?: string;
-  placeholder?: string;
-  required?: boolean;
-}
+```tsx
+import { useFormContext, type UseFormReturn } from "el-form-react-hooks";
 
-function FormField({
-  name,
-  label,
-  form,
-  type = "text",
-  placeholder,
-  required,
-}: FormFieldProps) {
-  // Use passed form or fall back to context
-  const contextForm = useFormContext();
-  const activeForm = form || contextForm;
+type LoginValues = { email: string };
+type FieldProps = { name: "email"; label: string; form: UseFormReturn<LoginValues> };
 
-  if (!activeForm) {
-    throw new Error(
-      "FormField must be used within FormProvider or receive a form prop"
-    );
-  }
-
-  const { register, formState } = activeForm;
-  const error = formState.errors[name];
-  const isTouched = formState.touched[name];
-
+function FieldView({ name, label, form }: FieldProps) {
   return (
-    <div className={`field ${error && isTouched ? "field-error" : ""}`}>
-      <label htmlFor={name}>
-        {label}
-        {required && <span className="required">*</span>}
-      </label>
-
-      <input
-        id={name}
-        type={type}
-        {...register(name)}
-        placeholder={placeholder}
-        aria-invalid={error && isTouched ? "true" : "false"}
-        aria-describedby={error && isTouched ? `${name}-error` : undefined}
-      />
-
-      {error && isTouched && (
-        <span id={`${name}-error`} className="error-message">
-          {error}
-        </span>
-      )}
-    </div>
-  );
-}
-```
-
-### Usage Flexibility
-
-With the hybrid pattern, your components work with both approaches:
-
-```typescript
-// Context usage
-<FormProvider form={form}>
-  <FormField name="email" label="Email" />
-  <FormField name="password" label="Password" type="password" />
-</FormProvider>
-
-// Prop-passing usage
-<FormField name="email" label="Email" form={form} />
-<FormField name="password" label="Password" type="password" form={form} />
-
-// Mixed usage (useful during migration or for special cases)
-<FormProvider form={form}>
-  <FormField name="email" label="Email" />
-  <FormField name="password" label="Password" type="password" form={specialForm} />
-</FormProvider>
-```
-
-### Advanced Hybrid Components
-
-You can build sophisticated components that leverage both patterns:
-
-```typescript
-interface FormSectionProps {
-  title: string;
-  form?: FormInstance;
-  children: React.ReactNode;
-}
-
-function FormSection({ title, form, children }: FormSectionProps) {
-  const contextForm = useFormContext();
-  const activeForm = form || contextForm;
-
-  return (
-    <fieldset className="form-section">
-      <legend>{title}</legend>
-      {form ? (
-        // If explicit form provided, don't use context
-        <div>{children}</div>
-      ) : (
-        // If using context, provide the same context to children
-        <FormProvider form={activeForm}>
-          {children}
-        </FormProvider>
-      )}
-    </fieldset>
+    <label>
+      {label}
+      <input {...form.register(name)} />
+      {form.formState.errors[name] && <span>{form.formState.errors[name]}</span>}
+    </label>
   );
 }
 
-// Works with both patterns
-<FormSection title="Account Details" form={form}>
-  <FormField name="username" label="Username" />
-  <FormField name="email" label="Email" />
-</FormSection>
+function ContextField(props: Omit<FieldProps, "form">) {
+  const { form } = useFormContext<LoginValues>();
+  return <FieldView {...props} form={form} />;
+}
 
-<FormProvider form={form}>
-  <FormSection title="Account Details">
-    <FormField name="username" label="Username" />
-    <FormField name="email" label="Email" />
-  </FormSection>
-</FormProvider>
+type HybridFieldProps = Omit<FieldProps, "form"> & { form?: UseFormReturn<LoginValues> };
+
+function HybridField({ form, ...props }: HybridFieldProps) {
+  return form ? <FieldView {...props} form={form} /> : <ContextField {...props} />;
+}
+
+// Works under a provider.
+<FormProvider form={form}><HybridField name="email" label="Email" /></FormProvider>
+
+// Works without a provider.
+<HybridField name="email" label="Email" form={form} />
 ```
 
-### Pros and Cons
-
-**Pros:**
-
-- Maximum flexibility for teams
-- Easy migration between patterns
-- Components work in any context
-- Good for component libraries that need to support multiple usage patterns
-
-**Cons:**
-
-- Slightly more complex implementation
-- Larger component API surface
-- Can be confusing for new team members
-- Need to handle both patterns in error messages and documentation
+The shared call site remains useful, while the context hook always runs inside
+`ContextField`, where a provider is required.
 
 ## Choosing the Right Pattern
 
@@ -489,14 +393,6 @@ function FormSection({ title, form, children }: FormSectionProps) {
 - You're building a component library for other teams
 - Your team is familiar with libraries like Conform
 
-### Use Hybrid Pattern When:
-
-- You're building a component library that needs to support multiple teams
-- You're migrating from one pattern to another
-- You want maximum flexibility
-- Different parts of your application use different patterns
-- You're unsure which pattern your team prefers
-
 ## Best Practices
 
 ### Type Safety
@@ -504,16 +400,11 @@ function FormSection({ title, form, children }: FormSectionProps) {
 Always provide good TypeScript interfaces:
 
 ```typescript
-interface FormInstance<T = any> {
-  register: (name: keyof T) => RegisterReturn;
-  formState: FormState<T>;
-  handleSubmit: (onValid: (data: T) => void) => (e: FormEvent) => void;
-  // ... other methods
-}
+import type { UseFormReturn } from "el-form-react-hooks";
 
-interface FormFieldProps<T = any> {
+interface FormFieldProps<T extends Record<string, any> = Record<string, any>> {
   name: keyof T;
-  form?: FormInstance<T>;
+  form: UseFormReturn<T>;
   // ... other props
 }
 ```
@@ -523,16 +414,8 @@ interface FormFieldProps<T = any> {
 Provide clear error messages for missing context:
 
 ```typescript
-function useFormContext<T = any>(): FormInstance<T> {
-  const context = useContext(FormContext);
-  if (!context) {
-    throw new Error(
-      "useFormContext must be used within FormProvider. " +
-        "Either wrap your component in FormProvider or pass a form prop directly."
-    );
-  }
-  return context;
-}
+const { form } = useFormContext<MyValues>();
+// useFormContext throws when this component is not under FormProvider.
 ```
 
 ### Testing
@@ -558,22 +441,6 @@ test("prop-passing pattern component", () => {
   // assertions...
 });
 
-// Testing hybrid pattern (test both approaches)
-test("hybrid pattern with context", () => {
-  const mockForm = createMockForm();
-  render(
-    <FormProvider form={mockForm}>
-      <FormField name="email" label="Email" />
-    </FormProvider>
-  );
-  // assertions...
-});
-
-test("hybrid pattern with prop", () => {
-  const mockForm = createMockForm();
-  render(<FormField name="email" label="Email" form={mockForm} />);
-  // assertions...
-});
 ```
 
 ## Migration Between Patterns
@@ -583,46 +450,39 @@ test("hybrid pattern with prop", () => {
 ```typescript
 // Before (context only)
 function EmailField() {
-  const { register, formState } = useFormContext();
-  // ...
-}
-
-// After (prop-passing)
-function EmailField({ form }: { form: FormInstance }) {
+  const { form } = useFormContext();
   const { register, formState } = form;
   // ...
 }
 
-// Or hybrid approach for gradual migration
-function EmailField({ form }: { form?: FormInstance }) {
-  const contextForm = useFormContext();
-  const activeForm = form || contextForm;
-  const { register, formState } = activeForm;
+// After (prop-passing)
+function EmailField({ form }: { form: UseFormReturn<{ email: string }> }) {
+  const { register, formState } = form;
   // ...
 }
+
 ```
 
 ### From Prop-Passing to Context
 
 ```typescript
 // Before (prop-passing only)
-function EmailField({ form }: { form: FormInstance }) {
+function EmailField({ form }: { form: UseFormReturn<{ email: string }> }) {
   const { register, formState } = form;
   // ...
 }
 
-// After (context with fallback)
-function EmailField({ form }: { form?: FormInstance }) {
-  const contextForm = useFormContext();
-  const activeForm = form || contextForm;
-  const { register, formState } = activeForm;
+// After (context only)
+function EmailField() {
+  const { form } = useFormContext();
+  const { register, formState } = form;
   // ...
 }
 ```
 
 ## Real-World Examples
 
-### Complex Form with Mixed Patterns
+### Complex Form with Separate Forms
 
 ```typescript
 function UserProfileForm() {
@@ -637,25 +497,28 @@ function UserProfileForm() {
     <div>
       {/* Context pattern for personal info */}
       <FormProvider form={personalForm}>
-        <FormSection title="Personal Information">
+        <fieldset>
+          <legend>Personal Information</legend>
           <FormField name="firstName" label="First Name" />
           <FormField name="lastName" label="Last Name" />
           <FormField name="email" label="Email" />
-        </FormSection>
+        </fieldset>
       </FormProvider>
 
       {/* Prop-passing for address (different form) */}
-      <FormSection title="Address" form={addressForm}>
+      <fieldset>
+        <legend>Address</legend>
         <FormField name="street" label="Street" form={addressForm} />
         <FormField name="city" label="City" form={addressForm} />
         <FormField name="zipCode" label="ZIP Code" form={addressForm} />
-      </FormSection>
+      </fieldset>
     </div>
   );
 }
 ```
 
-This flexibility is what makes El Form's component reusability system so powerful - you can choose the right pattern for each situation.
+Use a context component for one form tree and a prop-based component when an
+explicit form reference is clearer.
 
 ## Next Steps
 

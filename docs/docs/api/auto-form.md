@@ -13,6 +13,10 @@ keywords:
 
 The `AutoForm` component automatically generates forms from schemas with intelligent field detection and customizable styling.
 
+## Native validation and schema feedback
+
+Set `noValidate` when the schema should handle invalid inputs such as an incomplete email address. AutoForm then receives the browser's submit event and can show its field messages. The default preserves the browser's built-in validation. The MCP generator sets `noValidate` on its forms.
+
 ## Component Signature
 
 ```typescript

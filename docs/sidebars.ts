@@ -32,6 +32,8 @@ const sidebars = {
       type: "category",
       label: "Guides",
       items: [
+        "guides/ai-agents",
+        "guides/testing-generated-forms",
         "guides/use-form",
         "guides/auto-form",
         "guides/conditional-rendering",

@@ -1,72 +1,69 @@
 # el-form-mcp
 
-A [Model Context Protocol](https://modelcontextprotocol.io) server that gives AI
-agents accurate, up-to-date knowledge of [El Form](https://elform.dev) — plus a
-tool that generates ready-to-paste form code.
+Connect a coding agent to El Form's bundled reference, React form generator and local schema checks over the Model Context Protocol.
 
-[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/nicbarnes)
+## Run the server
 
-## Why
+Use `npx -y el-form-mcp` for the published version. To try this checkout, build the local package and use the absolute path to its executable:
 
-If an agent is scaffolding a React form, this server lets it pull El Form's real
-API and emit correct code instead of guessing.
-
-## Run
-
-```bash
-npx el-form-mcp
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter el-form-mcp build
+node packages/el-form-mcp/dist/index.js
 ```
 
-The server speaks MCP over stdio.
-
-## Use it from an MCP client
-
-**Claude Desktop / Claude Code** (`mcpServers` config):
+A client with an `mcpServers` configuration can start it directly:
 
 ```json
 {
   "mcpServers": {
     "el-form": {
-      "command": "npx",
-      "args": ["-y", "el-form-mcp"]
+      "command": "node",
+      "args": ["/absolute/path/to/el-form/packages/el-form-mcp/dist/index.js"]
     }
   }
 }
 ```
 
-## Tools
+## Build and verify a form
 
-| Tool | Description |
-| ---- | ----------- |
-| `el_form_overview` | What El Form is, the two APIs, packages, install commands. |
-| `el_form_list_topics` | List the documentation topics available. |
-| `el_form_get_topic` | Full text of one topic (installation, autoform, useform, validation, error-handling, reusability, field-types, faq). |
-| `el_form_search` | Keyword search across the docs; returns the most relevant sections. |
-| `el_form_scaffold_form` | Generate AutoForm or useForm code + a matching Zod schema from a list of fields. |
+List tools to discover the installed capabilities. Start with the prompt `el_form_build_and_verify`, passing `{"task":"Build and test a team invitation form"}`. The server also exposes these tools:
 
-### Example: `el_form_scaffold_form`
+| Name | Purpose |
+| --- | --- |
+| `el_form_overview` | Find the packages and entry points. |
+| `el_form_list_topics` | Discover bundled guides. |
+| `el_form_get_topic` | Read one guide, such as `agent-workflow` or `schema-transforms`. |
+| `el_form_search` | Search the local reference. |
+| `el_form_scaffold_form` | Generate TSX and the input JSON Schema. |
+| `el_form_validate_schema` | Check a JSON Schema and optionally one sample. |
+| `el_form_explain_validation_error` | Convert a field error map or structured issues into repair suggestions. |
 
-Input:
+Call `el_form_scaffold_form` with:
 
 ```json
 {
   "api": "autoform",
+  "theme": "dark",
   "fields": [
-    { "name": "email", "type": "email", "label": "Email" },
-    { "name": "role", "type": "select", "label": "Role", "options": ["admin", "user"] },
-    { "name": "bio", "type": "textarea", "optional": true }
+    { "name": "email", "type": "email", "label": "Work email" },
+    { "name": "role", "type": "select", "options": ["owner", "member"] }
   ]
 }
 ```
 
-Returns a complete `<AutoForm>` component with a generated Zod schema.
+Save `structuredContent.code` as a TSX module and render `<GeneratedForm onSubmit={invite} />`. Pass its sibling `schema` object to `el_form_validate_schema` with `sample: {"email":"sam@example.org","role":"viewer"}`. Read the role issue, then change the sample role to `"member"` and run the check again. Typecheck and submit the rendered form in the consumer to verify application behavior.
 
-## Develop
+Choose `"api": "useform"` for custom markup. AutoForm accepts the named presets `default`, `minimal` and `dark`. Checks use in-memory JSON Schema and sample data. The server returns code as text and lets the client decide what to write and execute.
 
-```bash
-pnpm install
-pnpm --filter el-form-mcp build
-pnpm --filter el-form-mcp start
+[Walkthrough](../../docs/docs/guides/ai-agents.md) · [Tool arguments and result shapes](../../docs/docs/tools/mcp-server.md) · [El Form documentation](https://elform.dev)
+
+## Development
+
+```sh
+pnpm --filter el-form-mcp type-check
+pnpm --filter el-form-mcp lint
+pnpm --filter el-form-mcp test
 ```
 
 ## License

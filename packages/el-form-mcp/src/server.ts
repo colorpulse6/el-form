@@ -1,207 +1,216 @@
+import { createRequire } from "node:module";
+import { Ajv2020 } from "ajv/dist/2020.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-  type CallToolResult,
-  type Tool,
+  CallToolRequestSchema, ErrorCode, GetPromptRequestSchema, ListPromptsRequestSchema,
+  ListToolsRequestSchema, McpError, type CallToolResult, type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import {
-  OVERVIEW,
-  getTopic,
-  listTopics,
-  searchKnowledge,
-} from "./knowledge.js";
-import { scaffoldForm, type FieldSpec } from "./scaffold.js";
+import { OVERVIEW, getTopic, listTopics, searchKnowledge } from "./knowledge.js";
+import { fieldSpecInputSchema, fieldsToJsonSchema, scaffoldForm, validateFields } from "./scaffold.js";
+import { explainErrors, type AgentIssue } from "./diagnostics.js";
+import { checkSchema, issuesFromAjv } from "./schema-check.js";
 
-const TOPIC_KEYS = listTopics().map((t) => t.key);
+const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
+const emptyInput = { type: "object", properties: {}, additionalProperties: false } as const;
+const apiNames = ["autoform", "useform"];
+const themes = ["default", "minimal", "dark"];
+const pathSchema = { type: "array", items: { anyOf: [{ type: "string" }, { type: "integer" }] } };
+const issueProperties = {
+  path: pathSchema, code: { type: "string" }, message: { type: "string" }, suggestion: { type: "string" },
+};
+const issueList = {
+  type: "array", items: { type: "object", properties: issueProperties, required: Object.keys(issueProperties) },
+};
 
-export const TOOLS: Tool[] = [
+const definitions: Tool[] = [
   {
     name: "el_form_overview",
-    description:
-      "Get a high-level overview of El Form (what it is, the two APIs, packages) plus install commands. Call this first when you need to use El Form.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    description: "Get the two form APIs, installation commands and a workflow for building and verifying a form.",
+    inputSchema: emptyInput,
   },
   {
     name: "el_form_list_topics",
-    description:
-      "List the available El Form documentation topics that can be fetched with el_form_get_topic.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    description: "Discover the reference topics available from this installed server.",
+    inputSchema: emptyInput,
   },
   {
     name: "el_form_get_topic",
-    description:
-      "Get the full text of one El Form documentation topic (installation, autoform, useform, validation, error-handling, reusability, field-types, faq).",
+    description: "Read an El Form reference topic, including schema transforms and agent workflows.",
     inputSchema: {
-      type: "object",
-      properties: {
-        topic: {
-          type: "string",
-          enum: TOPIC_KEYS,
-          description: "Topic key from el_form_list_topics.",
-        },
-      },
-      required: ["topic"],
-      additionalProperties: false,
+      type: "object", properties: { topic: { type: "string", enum: listTopics().map(t => t.key) } },
+      required: ["topic"], additionalProperties: false,
     },
   },
   {
     name: "el_form_search",
-    description:
-      "Search El Form docs for a keyword or phrase and return the most relevant topic sections.",
+    description: "Search the bundled El Form reference and return matching sections and topic keys.",
     inputSchema: {
-      type: "object",
-      properties: {
-        query: {
-          type: "string",
-          description: "Search terms, e.g. 'async validation' or 'array fields'.",
-        },
-      },
-      required: ["query"],
-      additionalProperties: false,
+      type: "object", properties: { query: { type: "string", pattern: "\\S" } },
+      required: ["query"], additionalProperties: false,
     },
   },
   {
     name: "el_form_scaffold_form",
-    description:
-      "Generate ready-to-paste El Form code (AutoForm or useForm) plus a matching Zod schema from a list of fields.",
+    description: "Generate a typed React component, its Zod schema and an input JSON Schema from named fields. AutoForm supports a theme preset. Pass the returned schema to el_form_validate_schema.",
     inputSchema: {
       type: "object",
       properties: {
-        fields: {
+        fields: fieldSpecInputSchema,
+        api: { type: "string", enum: apiNames, default: "autoform" },
+        theme: { type: "string", enum: themes, description: "AutoForm style preset." },
+      },
+      required: ["fields"], additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        api: { type: "string", enum: apiNames }, theme: { type: "string", enum: themes },
+        code: { type: "string" }, schema: { type: "object" },
+      },
+      required: ["api", "code", "schema"], additionalProperties: false,
+    },
+  },
+  {
+    name: "el_form_validate_schema",
+    description: "Check a JSON Schema, optionally against one sample, locally. Supports Draft 2020-12 and Draft-07. Returns paths and repair suggestions. Use TypeScript and a submit test for custom Zod transforms.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        schema: { anyOf: [{ type: "object" }, { type: "boolean" }], description: "A JSON Schema document, including the schema returned by scaffold." },
+        sample: { description: "Optional example JSON value. Omit to check only the schema." },
+      },
+      required: ["schema"], additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      properties: { valid: { type: "boolean" }, stage: { type: "string", enum: ["schema", "sample"] }, issues: issueList },
+      required: ["valid", "stage", "issues"], additionalProperties: false,
+    },
+  },
+  {
+    name: "el_form_explain_validation_error",
+    description: "Turn El Form's flat errors map, or validation issues from Zod or the schema checker, into field paths and suggested fixes. Send one of errors or issues.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        errors: { type: "object", additionalProperties: { type: "string" } },
+        issues: {
           type: "array",
-          minItems: 1,
-          description: "The form fields to generate.",
-          items: {
-            type: "object",
-            properties: {
-              name: { type: "string", description: "Field key, e.g. 'email'." },
-              type: {
-                type: "string",
-                enum: [
-                  "text",
-                  "email",
-                  "password",
-                  "number",
-                  "textarea",
-                  "checkbox",
-                  "select",
-                  "date",
-                  "url",
-                  "tel",
-                ],
-                description: "Input type (default 'text').",
-              },
-              label: {
-                type: "string",
-                description: "Human label (defaults to a humanized name).",
-              },
-              optional: {
-                type: "boolean",
-                description: "If true, the field is not required.",
-              },
-              options: {
-                type: "array",
-                items: { type: "string" },
-                description: "Choices for a 'select' field.",
-              },
-            },
-            required: ["name"],
-            additionalProperties: false,
-          },
-        },
-        api: {
-          type: "string",
-          enum: ["autoform", "useform"],
-          description: "Which API to generate (default 'autoform').",
+          items: { type: "object", properties: issueProperties, required: ["path", "message"] },
         },
       },
-      required: ["fields"],
-      additionalProperties: false,
+      oneOf: [{ required: ["errors"] }, { required: ["issues"] }], additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object", properties: { issues: issueList }, required: ["issues"], additionalProperties: false,
     },
   },
 ];
 
-function text(value: string, isError = false): CallToolResult {
-  return { content: [{ type: "text", text: value }], isError };
+const diagnosticOutput = {
+  type: "object",
+  properties: { issues: issueList },
+  required: ["issues"],
+  additionalProperties: false,
+} as const;
+
+export const TOOLS: Tool[] = definitions.map(tool => ({
+  ...tool,
+  // Clients validate structuredContent even for an isError tool result.
+  ...(tool.outputSchema && {
+    outputSchema: { type: "object", anyOf: [tool.outputSchema, diagnosticOutput] },
+  }),
+  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+}));
+
+// Compile the server's fixed argument contracts once. The schema checker deals
+// separately with the documents and samples supplied by callers.
+const ajv = new Ajv2020({ allErrors: true, strictRequired: false });
+const checkArguments = new Map(TOOLS.map(tool => [tool.name, ajv.compile(tool.inputSchema)]));
+
+function result(data: Record<string, unknown>, message = JSON.stringify(data), isError = false): CallToolResult {
+  return { content: [{ type: "text", text: message }], structuredContent: data, isError };
 }
 
-/**
- * Build a configured El Form MCP server. The caller is responsible for
- * connecting a transport (stdio for the CLI, in-memory for tests).
- */
-export function createServer(): Server {
-  const server = new Server(
-    { name: "el-form-mcp", version: "0.1.0" },
-    { capabilities: { tools: {} } }
-  );
+function requestErrors(issues: AgentIssue[]): CallToolResult {
+  return result({ issues }, JSON.stringify({ issues }), true);
+}
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
+function callTool(name: string, args: Record<string, unknown>): CallToolResult {
+  const check = checkArguments.get(name);
+  if (!check) throw new McpError(ErrorCode.InvalidParams, "Unknown tool: " + name);
+  if (name === "el_form_get_topic" && typeof args.topic === "string") {
+    args = { ...args, topic: args.topic.trim().toLowerCase() };
+  }
+  if (!check(args)) return requestErrors(issuesFromAjv(check.errors ?? [], args));
 
-  server.setRequestHandler(
-    CallToolRequestSchema,
-    async (request): Promise<CallToolResult> => {
-      const { name } = request.params;
-      const args = (request.params.arguments ?? {}) as Record<string, unknown>;
-
-      try {
-        switch (name) {
-          case "el_form_overview":
-            return text(OVERVIEW);
-
-          case "el_form_list_topics": {
-            const list = listTopics()
-              .map((t) => `- ${t.key}: ${t.title}`)
-              .join("\n");
-            return text(
-              `Available topics (fetch with el_form_get_topic):\n\n${list}`
-            );
-          }
-
-          case "el_form_get_topic": {
-            const topic = getTopic(String(args.topic ?? ""));
-            if (!topic) {
-              return text(
-                `Unknown topic "${String(args.topic ?? "")}". Use el_form_list_topics.`,
-                true
-              );
-            }
-            return text(`# ${topic.title}\n\n${topic.content}`);
-          }
-
-          case "el_form_search": {
-            const query = String(args.query ?? "").trim();
-            if (!query) return text("Provide a non-empty 'query'.", true);
-            const hits = searchKnowledge(query);
-            if (hits.length === 0) {
-              return text(`No matches for "${query}". Try el_form_list_topics.`);
-            }
-            const body = hits
-              .map((h) => `## ${h.title} (${h.key})\n\n${h.snippet}`)
-              .join("\n\n---\n\n");
-            return text(body);
-          }
-
-          case "el_form_scaffold_form": {
-            const fields = args.fields as FieldSpec[] | undefined;
-            const api = (args.api === "useform" ? "useform" : "autoform") as
-              | "autoform"
-              | "useform";
-            if (!Array.isArray(fields) || fields.length === 0) {
-              return text("Provide a non-empty 'fields' array.", true);
-            }
-            const code = scaffoldForm(fields, api);
-            return text("```tsx\n" + code + "\n```");
-          }
-
-          default:
-            return text(`Unknown tool: ${name}`, true);
-        }
-      } catch (err) {
-        return text(`Error: ${(err as Error).message}`, true);
-      }
+  switch (name) {
+    case "el_form_overview":
+      return result({ overview: OVERVIEW }, OVERVIEW);
+    case "el_form_list_topics": {
+      const topics = listTopics();
+      return result({ topics }, topics.map(t => "- " + t.key + ": " + t.title).join("\n"));
     }
-  );
+    case "el_form_get_topic": {
+      const topic = getTopic(args.topic as string)!;
+      return result({ ...topic }, "# " + topic.title + "\n\n" + topic.content);
+    }
+    case "el_form_search": {
+      const hits = searchKnowledge((args.query as string).trim());
+      return result({ hits }, hits.length
+        ? hits.map(h => "## " + h.title + " (" + h.key + ")\n\n" + h.snippet).join("\n\n---\n\n")
+        : "No matches. Try el_form_list_topics.");
+    }
+    case "el_form_scaffold_form": {
+      const checked = validateFields(args.fields);
+      if (!checked.ok) return requestErrors(checked.issues.map(issue => ({ ...issue, path: ["fields", ...issue.path] })));
+      const api = args.api === "useform" ? "useform" : "autoform";
+      const theme = (args.theme ?? "default") as "default" | "minimal" | "dark";
+      if (api === "useform" && args.theme !== undefined) {
+        return requestErrors([{
+          path: ["theme"], code: "unsupported_theme", message: "Theme presets apply to AutoForm.",
+          suggestion: "Choose autoform for a preset or omit theme and style the generated controls.",
+        }]);
+      }
+      const code = scaffoldForm(checked.fields, api, api === "autoform" ? theme : undefined);
+      const data = { api, ...(api === "autoform" ? { theme } : {}), code, schema: fieldsToJsonSchema(checked.fields) };
+      // Keep fenced TSX as the first block for existing text-only MCP clients.
+      return result(data, "```tsx\n" + code + "\n```");
+    }
+    case "el_form_validate_schema":
+      return result({ ...checkSchema(args.schema, args.sample) });
+    case "el_form_explain_validation_error": {
+      const explanation = explainErrors(args);
+      return explanation.ok ? result({ issues: explanation.issues }) : requestErrors(explanation.issues);
+    }
+    default:
+      throw new McpError(ErrorCode.InternalError, "Tool handler missing: " + name);
+  }
+}
 
+const workflowPrompt = {
+  name: "el_form_build_and_verify",
+  description: "Build a typed form and verify both its valid and invalid submission paths.",
+  arguments: [{ name: "task", description: "The form and user behavior to implement.", required: true }],
+};
+
+export function createServer(): Server {
+  const server = new Server({ name: "el-form-mcp", version }, { capabilities: { tools: {}, prompts: {} } });
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
+  server.setRequestHandler(CallToolRequestSchema, async ({ params }) => callTool(params.name, params.arguments ?? {}));
+  server.setRequestHandler(ListPromptsRequestSchema, async () => ({ prompts: [workflowPrompt] }));
+  server.setRequestHandler(GetPromptRequestSchema, async ({ params }) => {
+    if (params.name !== workflowPrompt.name || !params.arguments?.task?.trim()) {
+      throw new McpError(ErrorCode.InvalidParams, "Use el_form_build_and_verify with a non-empty task.");
+    }
+    const text = [
+      params.arguments.task,
+      "Use el_form_get_topic with agent-workflow, then el_form_scaffold_form for the requested fields.",
+      "Check the returned schema against one valid and one invalid sample with el_form_validate_schema.",
+      "Read the paths and messages with el_form_explain_validation_error. Apply the smallest correction and check again.",
+      "Compile the generated TSX in the target application. Submit the real rendered form, assert the callback payload, and show the invalid field's message.",
+    ].join("\n\n");
+    return { messages: [{ role: "user", content: { type: "text", text } }] };
+  });
   return server;
 }

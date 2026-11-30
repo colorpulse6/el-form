@@ -1,75 +1,138 @@
-import { describe, it, expect } from "vitest";
-import { scaffoldForm } from "../scaffold.js";
+import { describe, expect, it } from "vitest";
+import {
+  fieldSpecInputSchema,
+  fieldsToJsonSchema,
+  scaffoldForm,
+  validateFields,
+} from "../scaffold.js";
 
-describe("scaffoldForm (autoform)", () => {
-  const code = scaffoldForm(
-    [
+const fields = [
+  { name: "email", type: "email" as const },
+  { name: "role", type: "select" as const, options: ["admin", "user"] },
+  { name: "bio", type: "textarea" as const, optional: true },
+];
+
+describe("field specification", () => {
+  it("publishes a machine-readable input schema", () => {
+    expect(fieldSpecInputSchema).toMatchObject({ type: "array", minItems: 1 });
+    expect(fieldSpecInputSchema.items.properties.type.enum).toContain("tel");
+  });
+
+  it("normalizes valid declarative fields", () => {
+    expect(validateFields([{ name: "firstName", label: " First name ", type: "text" }])).toEqual({
+      ok: true,
+      fields: [{ name: "firstName", label: "First name", type: "text" }],
+    });
+  });
+
+  it("returns path-addressable guidance for unsafe field specs", () => {
+    const result = validateFields([
+      { name: "__proto__", type: "select", options: ["same", "same"] },
+      { name: "__proto__", type: "email", options: ["not allowed"] },
+    ]);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues).toEqual(expect.arrayContaining([
+        expect.objectContaining({ path: [0, "options", 1], code: "invalid_option" }),
+        expect.objectContaining({ path: [1, "name"], code: "invalid_name" }),
+        expect.objectContaining({ path: [1, "options"], code: "invalid_option" }),
+      ]));
+    }
+  });
+
+  it("rejects inherited and form-reserved keys", () => {
+    const result = validateFields([
+      { name: "__proto__", type: "text" },
+      { name: "toString", type: "text" },
+      { name: "form", type: "text" },
+    ]);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues.map((entry) => entry.path)).toEqual([
+        [0, "name"], [1, "name"], [2, "name"],
+      ]);
+    }
+  });
+
+  it("uses the wire limits and Unicode length rules for direct generation", () => {
+    expect(validateFields([{ name: "seat", extra: true }]).ok).toBe(false);
+    expect(validateFields([{ name: "prototype" }]).ok).toBe(false);
+    expect(validateFields([{ name: "seat", label: "🌱".repeat(120) }]).ok).toBe(true);
+    const options = Array.from({ length: 101 }, (_, index) => String(index));
+    expect(validateFields([{ name: "seat", type: "select", options }]).ok).toBe(false);
+  });
+
+  it("makes equivalent JSON Schema including required values and formats", () => {
+    expect(fieldsToJsonSchema([
       { name: "email", type: "email" },
+      { name: "deliveryDate", type: "date", optional: true },
       { name: "role", type: "select", options: ["admin", "user"] },
-      { name: "bio", type: "textarea", optional: true },
-    ],
-    "autoform"
-  );
+    ])).toEqual({
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      properties: {
+        email: { type: "string", minLength: 1, format: "email", title: "Email" },
+        deliveryDate: {
+          anyOf: [{ type: "string", maxLength: 0 }, { type: "string", format: "date" }],
+          title: "Delivery Date",
+        },
+        role: { type: "string", enum: ["admin", "user"], title: "Role" },
+      },
+      required: ["email", "role"],
+      $comment: "Generated Zod object schemas strip unknown keys on parse.",
+    });
+  });
+});
 
-  it("imports AutoForm and styles", () => {
+describe("scaffoldForm", () => {
+  it("generates an AutoForm with an exported schema and explicit save callback", () => {
+    const code = scaffoldForm(fields, "autoform", "dark");
     expect(code).toContain('import { AutoForm } from "el-form-react-components"');
     expect(code).toContain('import "el-form-react-components/styles.css"');
+    expect(code).toContain("export const generatedFormSchema = z.object({");
+    expect(code).toContain("export { generatedFormSchema as schema };");
+    expect(code).toContain('"role": z.enum(["admin", "user"] as const)');
+    expect(code).toContain("onSubmit: (data: z.output<typeof generatedFormSchema>)");
+    expect(code).toContain('options: [{"value":"admin","label":"admin"},{"value":"user","label":"user"}]');
+    expect(code).toContain('theme="dark"');
+    expect(code).toContain("      noValidate");
+    expect(code).not.toContain("Bio is required");
+    expect(code).not.toContain("console.log");
   });
 
-  it("emits a typed Zod schema per field", () => {
-    expect(code).toContain("email: z.string().email(");
-    expect(code).toContain('role: z.enum(["admin", "user"])');
-    // optional, non-required string field
-    expect(code).toContain("bio: z.string().optional()");
+  it("generates an accessible useForm form that handles special label and option text safely", () => {
+    const code = scaffoldForm([
+      { name: "contactName", label: 'Name "required"' },
+      { name: "role", type: "select", options: ['owner <admin>', "member & editor"] },
+      { name: "age", type: "number", optional: true },
+    ], "useform");
+    expect(code).toContain('import { useId } from "react"');
+    expect(code).toContain("schema: generatedFormSchema");
+    expect(code).toContain('htmlFor={formId + "-contactName"}');
+    expect(code).toContain('role="alert"');
+    expect(code).toContain('value={"owner <admin>"}');
+    expect(code).toContain('>{"owner <admin>"}</option>');
+    expect(code).toContain('"age": undefined');
+    expect(code).not.toContain("console.log");
   });
 
-  it("humanizes labels and carries select options", () => {
-    expect(code).toContain('label: "Email"');
-    expect(code).toContain('options: ["admin","user"]');
+  it("normalizes optional native control empties and keeps calendar validation strict", () => {
+    const code = scaffoldForm([
+      { name: "password", type: "password", optional: true },
+      { name: "deliveryDate", type: "date", optional: true },
+      { name: "telephone", type: "tel", optional: true },
+      { name: "count", type: "number", optional: true },
+      { name: "choice", type: "select", optional: true, options: ["a", "b"] },
+    ], "useform");
+    expect(code).toContain('const isCalendarDate = (value: string) => {');
+    expect(code).toContain('day.toISOString().slice(0, 10) === value');
+    expect(code).toContain('z.string().refine(isCalendarDate, "Enter a valid calendar date")');
+    expect(code).toContain('z.string().min(8, "Password must be at least 8 characters").or(z.literal("").transform(() => undefined)).optional()');
+    expect(code).toContain('<option value="">Select an option</option>');
+    expect(code).toContain('"choice": undefined');
   });
 
-  it("renders a valid component shell", () => {
-    expect(code).toContain("export function GeneratedForm()");
-    expect(code).toContain("<AutoForm");
-    expect(code).toContain("onSubmit={(data) => console.log(data)}");
-  });
-});
-
-describe("scaffoldForm (useform)", () => {
-  const code = scaffoldForm(
-    [
-      { name: "email", type: "email" },
-      { name: "agree", type: "checkbox" },
-    ],
-    "useform"
-  );
-
-  it("uses the useForm hook with onChange validation", () => {
-    expect(code).toContain('import { useForm } from "el-form-react-hooks"');
-    expect(code).toContain("validators: { onChange: schema }");
-  });
-
-  it("seeds defaultValues by type (checkbox=false, string='')", () => {
-    expect(code).toContain('email: ""');
-    expect(code).toContain("agree: false");
-  });
-
-  it("registers each field and shows its error", () => {
-    expect(code).toContain('{...register("email")}');
-    expect(code).toContain("formState.errors.email");
-    expect(code).toContain('type="checkbox"');
-  });
-});
-
-describe("scaffoldForm humanization", () => {
-  it("turns camelCase / snake_case names into Title Case labels", () => {
-    const code = scaffoldForm([{ name: "firstName" }, { name: "home_phone" }], "autoform");
-    expect(code).toContain('label: "First Name"');
-    expect(code).toContain('label: "Home Phone"');
-  });
-
-  it("defaults to autoform when api is omitted", () => {
-    const code = scaffoldForm([{ name: "x" }]);
-    expect(code).toContain("<AutoForm");
+  it("rejects invalid fields instead of emitting code", () => {
+    expect(() => scaffoldForm([{ name: "bad.name" }])).toThrow("safe, unreserved flat field key");
   });
 });
