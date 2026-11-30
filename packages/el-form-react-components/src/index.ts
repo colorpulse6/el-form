@@ -14,6 +14,7 @@ export type {
   AutoFormFieldProps,
   AutoFormFieldConfig,
   AutoFormClassNames,
+  AutoFormDesign,
   AutoFormTheme,
   ComponentMap,
   FieldType,

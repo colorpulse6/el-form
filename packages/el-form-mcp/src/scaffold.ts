@@ -8,7 +8,7 @@ export { fieldSpecInputSchema, fieldsToJsonSchema, validateFields } from "./fiel
 export type { FieldSpec, FieldSpecIssue, FieldSpecValidation, FieldType } from "./fields.js";
 
 export type ScaffoldApi = "autoform" | "useform";
-export const SCAFFOLD_THEMES = ["default", "minimal", "dark"] as const;
+export const SCAFFOLD_THEMES = ["default", "minimal", "dark", "card", "inline", "dense"] as const;
 export type ScaffoldTheme = (typeof SCAFFOLD_THEMES)[number];
 
 /** Generate an importable schema and accessible React form without executing user input. */
@@ -42,7 +42,9 @@ function zodForField(field: FieldSpec): string {
     // Zod's .date() helper was added after the supported 3.22 floor.
     case "date": schema = `z.string().refine(isCalendarDate, ${literal("Enter a valid calendar date")})`; break;
     case "select": schema = `z.enum([${field.options!.map(literal).join(", ")}] as const)`; break;
-    case "password": schema = `z.string().min(8, ${literal(`${label} must be at least 8 characters`)})`; break;
+    // JSON Schema minLength counts Unicode code points. Match that portable
+    // contract instead of Zod's UTF-16-unit string length.
+    case "password": schema = `z.string().refine(value => [...value].length >= 8, ${literal(`${label} must be at least 8 characters`)})`; break;
     default: schema = `z.string().min(1, ${literal(`${label} is required`)})`;
   }
   if (field.optional && field.type !== "checkbox") {

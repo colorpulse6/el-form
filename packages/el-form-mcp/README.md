@@ -54,7 +54,7 @@ Call `el_form_scaffold_form` with:
 
 Save `structuredContent.code` as a TSX module and render `<GeneratedForm onSubmit={invite} />`. Pass its sibling `schema` object to `el_form_validate_schema` with `sample: {"email":"sam@example.org","role":"viewer"}`. Read the role issue, then change the sample role to `"member"` and run the check again. Typecheck and submit the rendered form in the consumer to verify application behavior.
 
-Choose `"api": "useform"` for custom markup. AutoForm accepts the named presets `default`, `minimal` and `dark`. Checks use in-memory JSON Schema and sample data. The server returns code as text and lets the client decide what to write and execute.
+Choose `"api": "useform"` for custom markup. AutoForm accepts the named presets `default`, `minimal`, `dark`, `card`, `inline` and `dense`. Checks use in-memory JSON Schema and sample data. The server returns code as text and lets the client decide what to write and execute.
 
 [Walkthrough](../../docs/docs/guides/ai-agents.md) · [Tool arguments and result shapes](../../docs/docs/tools/mcp-server.md) · [El Form documentation](https://elform.dev)
 

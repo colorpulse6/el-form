@@ -1,100 +1,80 @@
-import BrowserOnly from "@docusaurus/BrowserOnly";
+import { useState } from "react";
+import useIsBrowser from "@docusaurus/useIsBrowser";
 import { AutoForm } from "el-form-react";
+import type { AutoFormDesign, AutoFormTheme } from "el-form-react-components";
 import { z } from "zod";
 
-// A small schema covering a few field types so the themes have something to
-// render: text, email, a <select> (enum), an optional <textarea>, and a
-// checkbox.
-const schema = z.object({
-  name: z.string().min(2),
-  email: z.string().email(),
+const themes: Array<{ value: AutoFormTheme; label: string; detail: string }> = [
+  { value: "default", label: "Default", detail: "The shipped light baseline." },
+  { value: "minimal", label: "Minimal", detail: "Lower chrome and no shadow." },
+  { value: "dark", label: "Dark", detail: "A dark-surface form." },
+  { value: "card", label: "Card", detail: "A raised, touch-friendly panel." },
+  { value: "inline", label: "Inline", detail: "A responsive record-editing layout." },
+  { value: "dense", label: "Dense", detail: "Tighter spacing for data entry." },
+];
+
+const showcaseSchema = z.object({
+  name: z.string().trim().min(2, "Enter at least two characters"),
+  email: z.string().email("Enter a valid email address"),
   role: z.enum(["admin", "user", "guest"]),
-  bio: z.string().optional(),
   subscribe: z.boolean().optional(),
 });
 
-// No-op submit handler — this showcase is about appearance, not behavior.
-const noop = () => {};
+const showcaseDesign: AutoFormDesign = {
+  classNames: { container: "theme-showcase-form" },
+};
 
-/**
- * ThemeShowcase renders the SAME schema through AutoForm once per official
- * theme, plus a `classNames` override demo, so readers can see the live themes
- * on the page.
- *
- * Wrapped in <BrowserOnly> because Docusaurus server-renders pages and
- * AutoForm's file-field detection references `FileList`, which is not defined
- * in the Node SSR environment.
- */
 export function ThemeShowcase() {
+  const isInteractive = useIsBrowser();
+  const [theme, setTheme] = useState<AutoFormTheme>("default");
+  const [submitted, setSubmitted] = useState<string>("No successful submission yet.");
+  const chosenTheme = themes.find((candidate) => candidate.value === theme)!;
+
   return (
-    <BrowserOnly
-      fallback={
-        <p>
-          <em>Loading live theme previews…</em>
-        </p>
-      }
+    <fieldset
+      disabled={!isInteractive}
+      aria-labelledby="theme-showcase-title"
+      data-testid="theme-showcase"
+      style={{ display: "grid", gap: "1rem", margin: "1.5rem 0 0", padding: 0, border: 0, minWidth: 0 }}
     >
-      {() => (
-        <div style={{ display: "grid", gap: "2.5rem", marginTop: "1.5rem" }}>
-          {/* Default theme */}
-          <section>
-            <h4>Default theme</h4>
-            <p>
-              The shipped light theme — same as omitting the <code>theme</code>{" "}
-              prop.
-            </p>
-            <AutoForm schema={schema} theme="default" onSubmit={noop} />
-          </section>
+      <div>
+        <h3 id="theme-showcase-title">Try an AutoForm style</h3>
+        <p>Switch styles while editing. The same form instance keeps the values you enter.</p>
+      </div>
 
-          {/* Dark theme — rendered on a dark surface so it's visible on the
-              light docs page. */}
-          <section>
-            <h4>Dark theme</h4>
-            <p>
-              <code>theme="dark"</code>, shown on a dark background so the
-              dark-surface styling reads correctly.
-            </p>
-            <div
-              style={{
-                background: "#0b1220",
-                padding: "1.5rem",
-                borderRadius: "0.75rem",
-              }}
-            >
-              <AutoForm schema={schema} theme="dark" onSubmit={noop} />
-            </div>
-          </section>
+      <label htmlFor="theme-showcase-selector">
+        Form style
+        <select
+          id="theme-showcase-selector"
+          aria-describedby="theme-showcase-description"
+          value={theme}
+          onChange={(event) => setTheme(event.target.value as AutoFormTheme)}
+        >
+          {themes.map((candidate) => (
+            <option key={candidate.value} value={candidate.value}>
+              {candidate.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p id="theme-showcase-description" aria-live="polite" style={{ margin: 0 }}>
+        {chosenTheme.detail}
+      </p>
 
-          {/* Minimal theme */}
-          <section>
-            <h4>Minimal theme</h4>
-            <p>
-              <code>theme="minimal"</code> — a flatter, lower-chrome variant.
-            </p>
-            <AutoForm schema={schema} theme="minimal" onSubmit={noop} />
-          </section>
+      <div data-testid="theme-showcase-viewport" style={{ maxWidth: "48rem", minWidth: 0 }}>
+        <AutoForm
+          {...showcaseDesign}
+          schema={showcaseSchema}
+          theme={theme}
+          initialValues={{ name: "", email: "", role: "user", subscribe: false }}
+          noValidate
+          onSubmit={(values) => setSubmitted(`${values.name} · ${values.email} · ${values.role}`)}
+        />
+      </div>
 
-          {/* classNames override — proves the cascade: an unlayered class
-              appended via classNames beats the layered base styles. */}
-          <section>
-            <h4>
-              <code>classNames</code> override
-            </h4>
-            <p>
-              Appending a custom class through <code>classNames</code> (here{" "}
-              <code>submitButton</code>) overrides the base styling without
-              specificity wars — unlayered CSS always beats the{" "}
-              <code>@layer el-form</code> base.
-            </p>
-            <style>{".ts-custom-submit{background:#7c3aed}"}</style>
-            <AutoForm
-              schema={schema}
-              onSubmit={noop}
-              classNames={{ submitButton: "ts-custom-submit" }}
-            />
-          </section>
-        </div>
-      )}
-    </BrowserOnly>
+      <output aria-live="polite" data-testid="theme-showcase-submission">
+        {submitted}
+      </output>
+    </fieldset>
   );
 }

@@ -143,8 +143,9 @@ Detail lives in the linked docs.
       The MCP generates typed forms and a portable input schema, checks examples and returns field-level repair suggestions.
       The [agent walkthrough](docs/docs/guides/ai-agents.md) exercises an invalid invitation and a valid submission.
       The earlier path performance change is tracked under A.
-- [ ] **D2 — Preset AutoForm styles** — official themes + bring-your-own design API
-      (`componentMap` is the seed).
+- [x] **D2 — Preset AutoForm styles**, December 1 local branch. The React package
+      and generator share six theme names. Reuse a typed `AutoFormDesign` for custom
+      renderers and class names, including array items. Try the [theme showcase](docs/docs/guides/styling-and-themes.md).
 - [ ] **D3 — Community form-design marketplace/dashboard** — *separate product, parked.*
       Decompose: preset format → registry → builder UI → community layer.
 

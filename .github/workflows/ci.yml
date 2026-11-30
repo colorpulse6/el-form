@@ -76,3 +76,4 @@ jobs:
           pnpm --filter el-form-docs exec playwright install --with-deps chromium --only-shell
           pnpm --filter el-form-docs test:playground
           pnpm --filter el-form-docs test:query-guide
+          pnpm --filter el-form-docs test:theme-guide

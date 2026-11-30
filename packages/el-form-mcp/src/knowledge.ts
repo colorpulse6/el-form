@@ -37,7 +37,7 @@ Import "el-form-react-components/styles.css" when using built-in component style
       fields={[{ name: "email", label: "Email address", type: "email" }]} />;
   }
 
-AutoForm accepts theme, classNames, layout, columns, fieldValidators, and customErrorComponent. Use the schema for constraints such as minimum length. See field-types and schema-transforms.`,
+AutoForm supports the default, minimal, dark, card, inline and dense presets. Pass a named theme when scaffolding AutoForm. For your own design, pass theme, classNames and componentMap together. Use a typed AutoFormDesign object to share the same styling across forms. AutoForm also accepts layout, columns, fieldValidators and customErrorComponent. Use the schema for constraints such as minimum length. See field-types and schema-transforms.`,
   },
   {
     key: "useform",

@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type { AutoFormTheme } from "el-form-react-components";
 import {
   fieldSpecInputSchema,
   fieldsToJsonSchema,
   scaffoldForm,
+  SCAFFOLD_THEMES,
   validateFields,
 } from "../scaffold.js";
 
@@ -85,6 +87,14 @@ describe("field specification", () => {
 });
 
 describe("scaffoldForm", () => {
+  it.each(SCAFFOLD_THEMES)("generates the %s AutoForm preset", theme => {
+    expectTypeOf<(typeof SCAFFOLD_THEMES)[number]>().toEqualTypeOf<AutoFormTheme>();
+    const code = scaffoldForm(fields, "autoform", theme);
+    if (theme === "default") expect(code).not.toContain("      theme=");
+    else expect(code).toContain(`theme="${theme}"`);
+    expect(code).toContain('import "el-form-react-components/styles.css"');
+  });
+
   it("generates an AutoForm with an exported schema and explicit save callback", () => {
     const code = scaffoldForm(fields, "autoform", "dark");
     expect(code).toContain('import { AutoForm } from "el-form-react-components"');
@@ -127,7 +137,7 @@ describe("scaffoldForm", () => {
     expect(code).toContain('const isCalendarDate = (value: string) => {');
     expect(code).toContain('day.toISOString().slice(0, 10) === value');
     expect(code).toContain('z.string().refine(isCalendarDate, "Enter a valid calendar date")');
-    expect(code).toContain('z.string().min(8, "Password must be at least 8 characters").or(z.literal("").transform(() => undefined)).optional()');
+    expect(code).toContain('z.string().refine(value => [...value].length >= 8, "Password must be at least 8 characters").or(z.literal("").transform(() => undefined)).optional()');
     expect(code).toContain('<option value="">Select an option</option>');
     expect(code).toContain('"choice": undefined');
   });

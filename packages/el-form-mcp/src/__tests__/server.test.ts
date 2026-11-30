@@ -61,6 +61,21 @@ describe("el-form-mcp server", () => {
     expect(res.isError).toBeFalsy();
   });
 
+  it("advertises and generates each built-in AutoForm preset over MCP", async () => {
+    const { tools } = await client.listTools();
+    const scaffold = tools.find(tool => tool.name === "el_form_scaffold_form");
+    const themes = ["default", "minimal", "dark", "card", "inline", "dense"];
+    expect(scaffold?.inputSchema.properties?.theme).toMatchObject({ enum: themes });
+    for (const theme of themes) {
+      const result = await client.callTool({
+        name: "el_form_scaffold_form",
+        arguments: { fields: [{ name: "guest" }], api: "autoform", theme },
+      });
+      expect(result.isError).toBeFalsy();
+      expect(result.structuredContent).toMatchObject({ api: "autoform", theme });
+    }
+  });
+
   it("el_form_get_topic flags an unknown topic", async () => {
     const res = await client.callTool({
       name: "el_form_get_topic",

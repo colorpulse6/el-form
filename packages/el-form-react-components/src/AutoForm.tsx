@@ -207,6 +207,7 @@ interface ArrayFieldProps {
   register: any;
   formState: any;
   classNames?: AutoFormClassNames;
+  componentMap?: ComponentMap;
 }
 
 const ArrayField: React.FC<ArrayFieldProps> = ({
@@ -219,6 +220,7 @@ const ArrayField: React.FC<ArrayFieldProps> = ({
   register,
   formState,
   classNames,
+  componentMap,
 }: ArrayFieldProps) => {
   const arrayValue = Array.isArray(value) ? value : [];
 
@@ -264,39 +266,16 @@ const ArrayField: React.FC<ArrayFieldProps> = ({
 
   const renderNestedField = (
     nestedFieldConfig: AutoFormFieldConfig,
-    itemIndex: number,
     itemPath: string
   ) => {
-    // Handle primitive arrays (like array of strings)
-    if (nestedFieldConfig.name === "value") {
-      const fieldValue = arrayValue[itemIndex] || "";
-
-      return (
-        <div key={itemPath} className="el-form-field">
-          <input
-            type={nestedFieldConfig.type || "text"}
-            value={fieldValue}
-            onChange={(e) => {
-              const newValue =
-                nestedFieldConfig.type === "number"
-                  ? e.target.value
-                    ? Number(e.target.value)
-                    : 0
-                  : e.target.value;
-              onValueChange(itemPath, newValue);
-            }}
-            placeholder={nestedFieldConfig.placeholder || "Enter value"}
-            className="el-form-input"
-          />
-        </div>
-      );
-    }
-
-    // Handle object arrays
-    const fieldPath = `${itemPath}.${nestedFieldConfig.name}`;
-    const fieldValue = arrayValue[itemIndex]?.[nestedFieldConfig.name] || "";
+    const fieldPath = nestedFieldConfig.name === "value"
+      ? itemPath
+      : `${itemPath}.${nestedFieldConfig.name}`;
+    const registrationPath = fieldPath.replace(/\[(\d+)\]/g, ".$1");
 
     if (nestedFieldConfig.type === "array") {
+      const fieldProps = register(registrationPath);
+      const fieldValue = "value" in fieldProps ? fieldProps.value : [];
       return (
         <ArrayField
           key={fieldPath}
@@ -309,31 +288,50 @@ const ArrayField: React.FC<ArrayFieldProps> = ({
           register={register}
           formState={formState}
           classNames={classNames}
+          componentMap={componentMap}
         />
       );
     }
 
+    // Use the same registration and renderer selection as top-level fields.
+    // This keeps field-level components, componentMap slots, aria wiring and
+    // validation messages consistent for primitive and object array leaves.
+    const fieldProps = register(registrationPath);
+    const fieldValue =
+      "checked" in fieldProps
+        ? fieldProps.checked
+        : "value" in fieldProps
+        ? fieldProps.value
+        : undefined;
+    const statePath = registrationPath;
+    const error = formState.errors[fieldPath] ?? formState.errors[statePath];
+    const touched = formState.touched[fieldPath] ?? formState.touched[statePath];
+    const FieldComponent =
+      nestedFieldConfig.component ||
+      (nestedFieldConfig.type && componentMap?.[nestedFieldConfig.type]) ||
+      DefaultField;
+
     return (
-      <div key={fieldPath} className="el-form-field">
-        {nestedFieldConfig.label && (
-          <label className="el-form-label">{nestedFieldConfig.label}</label>
-        )}
-        <input
-          type={nestedFieldConfig.type || "text"}
-          value={fieldValue}
-          onChange={(e) => {
-            const newValue =
-              nestedFieldConfig.type === "number"
-                ? e.target.value
-                  ? Number(e.target.value)
-                  : 0
-                : e.target.value;
-            onValueChange(fieldPath, newValue);
-          }}
-          placeholder={nestedFieldConfig.placeholder}
-          className="el-form-input"
-        />
-      </div>
+      <FieldComponent
+        key={fieldPath}
+        name={registrationPath}
+        label={nestedFieldConfig.label || nestedFieldConfig.name}
+        type={nestedFieldConfig.type}
+        placeholder={nestedFieldConfig.placeholder}
+        value={fieldValue}
+        onChange={fieldProps.onChange}
+        onBlur={fieldProps.onBlur}
+        inputRef={fieldProps.ref}
+        required={nestedFieldConfig.required}
+        error={error}
+        touched={touched}
+        options={nestedFieldConfig.options}
+        className={nestedFieldConfig.className}
+        inputClassName={nestedFieldConfig.inputClassName}
+        labelClassName={nestedFieldConfig.labelClassName}
+        errorClassName={nestedFieldConfig.errorClassName}
+        classNames={classNames}
+      />
     );
   };
 
@@ -379,7 +377,7 @@ const ArrayField: React.FC<ArrayFieldProps> = ({
 
               <div className="el-form-object-grid">
                 {fieldConfig.fields?.map((nestedField) =>
-                  renderNestedField(nestedField, index, itemPath)
+                  renderNestedField(nestedField, itemPath)
                 )}
               </div>
             </div>
@@ -808,6 +806,7 @@ export function AutoForm<
             register={register}
             formState={formState}
             classNames={classNames}
+            componentMap={componentMap}
           />
         </div>
       );

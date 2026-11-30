@@ -47,11 +47,13 @@ The prompt `el_form_build_and_verify` takes a required string called `task`. It 
 
 ## Field descriptions
 
-Pass one to 100 fields with unique, flat names such as `email` or `deliveryDate`. The default type is `text`. Other types are `email`, `password`, `number`, `textarea`, `checkbox`, `select`, `date`, `url` and `tel`. A select takes `options` containing distinct, non-empty strings. Labels and option values are trimmed. Each may contain up to 120 characters. Add `label` for display text and `optional: true` for an optional field. Generated components export their Zod schema and accept an `onSubmit` callback. Blank optional text controls submit as `undefined`. Passwords require eight characters. A date uses `YYYY-MM-DD` and must exist on the calendar. A required checkbox accepts either boolean value. To require consent, add a schema rule that checks for `true`.
+Pass one to 100 fields with unique, flat names such as `email` or `deliveryDate`. The default type is `text`. Other types are `email`, `password`, `number`, `textarea`, `checkbox`, `select`, `date`, `url` and `tel`. A select takes `options` containing distinct, non-empty strings. Labels and option values are trimmed. Each may contain up to 120 characters. Add `label` for display text and `optional: true` for an optional field. Generated components export their Zod schema and accept an `onSubmit` callback. Blank optional text controls submit as `undefined`. Passwords require eight characters, counted as Unicode code points. A date uses `YYYY-MM-DD` and must exist on the calendar. A required checkbox accepts either boolean value. To require consent, add a schema rule that checks for `true`.
 
-The JSON Schema describes portable input. Zod strips unknown object keys when it parses the submission. JSON Schema format validators and the application's Zod version can differ on unusual email addresses or URIs. Check those boundary cases with the exported schema. A generated `useform` component uses React 18's `useId`.
+The JSON Schema describes portable input. Zod strips unknown object keys when it parses the submission. Treat a generated form as a two-stage acceptance gate. First, use `el_form_validate_schema` to check portable JSON input. Then run the exported Zod schema or rendered component to confirm the application's runtime validation and callback payload.
 
-The default API is `autoform`. Its presets are `default`, `minimal` and `dark`. Choose `useform` without a theme for custom input markup.
+The two stages deliberately retain their standards-based format semantics. For example, the portable checker accepts `ada@example.c` as an email while the generated Zod schema rejects it. The generated Zod schema accepts `https://bücher.example/path` while the portable JSON Schema URI checker rejects that Unicode host form. Use a punycode hostname when a sample must pass both. Check unusual email and URI boundary cases with the exported schema. A generated `useform` component uses React 18's `useId`.
+
+The default API is `autoform`. The local build supports `default`, `minimal`, `dark`, `card`, `inline` and `dense`. Choose `useform` without a theme for custom input markup.
 
 ## Validation results
 

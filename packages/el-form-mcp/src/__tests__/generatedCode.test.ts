@@ -10,7 +10,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fieldsToJsonSchema, validateFields } from "../fields.js";
-import { scaffoldForm, type FieldSpec } from "../scaffold.js";
+import { SCAFFOLD_THEMES, scaffoldForm, type FieldSpec } from "../scaffold.js";
 import { checkSchema } from "../schema-check.js";
 
 const requireFromHere = createRequire(import.meta.url);
@@ -179,6 +179,7 @@ describe("generated form quality gates", () => {
       "text", "email", "password", "number", "textarea", "checkbox", "select", "date", "url", "tel",
     ];
     const labels = ["Contact", 'Home "phone"', "Plan {alpha}", "Ship-to address", "Ready? yes/no!"];
+    const generatedConsumerSources: Record<string, string> = {};
 
     for (let caseIndex = 0; caseIndex < 48; caseIndex += 1) {
       const fields: FieldSpec[] = Array.from({ length: 1 + Math.floor(random() * 5) }, (_, fieldIndex) => {
@@ -202,9 +203,13 @@ describe("generated form quality gates", () => {
       if (!validated.ok) continue;
 
       for (const api of ["autoform", "useform"] as const) {
-        const first = scaffoldForm(fields, api, "dark");
-        const second = scaffoldForm(structuredClone(fields), api, "dark");
+        const theme = SCAFFOLD_THEMES[caseIndex % SCAFFOLD_THEMES.length];
+        const first = scaffoldForm(fields, api, theme);
+        const second = scaffoldForm(structuredClone(fields), api, theme);
         expect(second).toBe(first);
+        if (api === "autoform" && theme !== "default") {
+          expect(first).toContain(`theme=${JSON.stringify(theme)}`);
+        }
         for (const field of validated.fields) {
           expect(first).toContain(JSON.stringify(field.name));
           expect(first).toContain(JSON.stringify(field.label!));
@@ -215,9 +220,16 @@ describe("generated form quality gates", () => {
           reportDiagnostics: true,
         });
         expect(transpiled.diagnostics?.filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)).toEqual([]);
+        generatedConsumerSources[`seed-0x5eedc0de-case-${caseIndex}-${api}.tsx`] = first;
       }
     }
-  });
+
+    // One strict compiler invocation keeps the seeded matrix resource-bounded
+    // while checking the actual public TypeScript contract of every emitted
+    // form, rather than only checking that TSX syntax can transpile.
+    expect(Object.keys(generatedConsumerSources)).toHaveLength(96);
+    checkGeneratedProgram(generatedConsumerSources);
+  }, 60_000);
 
   it.each(["autoform", "useform"] as const)("repairs %s email errors and submits the corrected payload", async (api) => {
     const GeneratedForm = loadGeneratedForm(scaffoldForm([
@@ -241,7 +253,20 @@ describe("generated form quality gates", () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ workEmail: "ada@example.test", role: "Reader" }));
   });
 
-  it("keeps generated Zod and exported JSON Schema decisions aligned", () => {
+  it.each(["autoform", "useform"] as const)("counts generated %s passwords by Unicode code point", (api) => {
+    const generated = loadGeneratedModule(scaffoldForm([
+      { name: "password", label: "Password", type: "password", optional: true },
+    ], api));
+    const schema = generated.schema as { safeParse: (value: unknown) => { success: boolean } };
+
+    expect(schema.safeParse({ password: "" }).success).toBe(true);
+    expect(schema.safeParse({ password: "seven77" }).success).toBe(false);
+    expect(schema.safeParse({ password: "eightChars" }).success).toBe(true);
+    expect(schema.safeParse({ password: "😀😀😀😀" }).success).toBe(false);
+    expect(schema.safeParse({ password: "😀😀😀😀😀😀😀😀" }).success).toBe(true);
+  });
+
+  it("keeps generated Zod and exported JSON Schema decisions aligned for both APIs", () => {
     const fields: FieldSpec[] = [
       { name: "password", label: "Passcode", type: "password" },
       { name: "calendarDate", label: "Calendar date", type: "date" },
@@ -252,8 +277,6 @@ describe("generated form quality gates", () => {
       { name: "email", label: "Email", type: "email" },
       { name: "website", label: "Website", type: "url" },
     ];
-    const generated = loadGeneratedModule(scaffoldForm(fields, "useform"));
-    const schema = generated.schema as { safeParse: (value: unknown) => { success: boolean } };
     const valid = {
       password: "eightChars",
       calendarDate: "2026-02-28",
@@ -266,6 +289,8 @@ describe("generated form quality gates", () => {
     const cases: Array<{ name: string; sample: Record<string, unknown>; expected: boolean }> = [
       { name: "valid values and optional blank text", sample: valid, expected: true },
       { name: "password of seven characters", sample: { ...valid, password: "seven77" }, expected: false },
+      { name: "password of four supplementary characters", sample: { ...valid, password: "😀😀😀😀" }, expected: false },
+      { name: "password of eight supplementary characters", sample: { ...valid, password: "😀😀😀😀😀😀😀😀" }, expected: true },
       { name: "impossible calendar date", sample: { ...valid, calendarDate: "2026-02-30" }, expected: false },
       { name: "optional numeric value", sample: { ...valid, seatCount: 3 }, expected: true },
       { name: "optional numeric blank normalizes to absence", sample: { ...valid, seatCount: "" }, expected: true },
@@ -275,14 +300,19 @@ describe("generated form quality gates", () => {
       { name: "invalid URL", sample: { ...valid, website: "not a url" }, expected: false },
     ];
 
-    for (const matrixCase of cases) {
-      const zodAccepted = schema.safeParse(matrixCase.sample).success;
-      const jsonAccepted = checkSchema(fieldsToJsonSchema(fields), matrixCase.sample).valid;
-      expect({ case: matrixCase.name, zodAccepted, jsonAccepted }).toEqual({
-        case: matrixCase.name,
-        zodAccepted: matrixCase.expected,
-        jsonAccepted: matrixCase.expected,
-      });
+    for (const api of ["autoform", "useform"] as const) {
+      const generated = loadGeneratedModule(scaffoldForm(fields, api, "card"));
+      const schema = generated.schema as { safeParse: (value: unknown) => { success: boolean } };
+      for (const matrixCase of cases) {
+        const zodAccepted = schema.safeParse(matrixCase.sample).success;
+        const jsonAccepted = checkSchema(fieldsToJsonSchema(fields), matrixCase.sample).valid;
+        expect({ api, case: matrixCase.name, zodAccepted, jsonAccepted }).toEqual({
+          api,
+          case: matrixCase.name,
+          zodAccepted: matrixCase.expected,
+          jsonAccepted: matrixCase.expected,
+        });
+      }
     }
   });
 });

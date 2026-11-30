@@ -321,7 +321,7 @@ start node /absolute/path/to/el-form/packages/el-form-mcp/dist/index.js. Call
 tools/list to see what the installed server offers.
 
 - el_form_overview, el_form_list_topics, el_form_get_topic and el_form_search serve the bundled API reference.
-- el_form_scaffold_form accepts fields, an optional api ("autoform" or "useform"), and an optional AutoForm theme. It returns structuredContent.code and structuredContent.schema. The generated module exports GeneratedForm and schema. Pass an onSubmit callback to GeneratedForm. Import React 18+ for the generated custom controls.
+- el_form_scaffold_form accepts fields, an optional api ("autoform" or "useform"), and an optional AutoForm theme. The local named presets are default, minimal, dark, card, inline and dense. Reuse a design in React with a typed AutoFormDesign object containing theme, classNames and componentMap. It returns structuredContent.code and structuredContent.schema. The generated module exports GeneratedForm and schema. Pass an onSubmit callback to GeneratedForm. Import React 18+ for the generated custom controls.
 - el_form_validate_schema accepts {schema, sample?} and returns {valid, stage, issues}. A sample may be any JSON value, including null. Omit sample to check the schema only.
 - el_form_explain_validation_error accepts {errors} for El Form's flat strings or {issues} for a structured issue list. Each returned issue has path, code, message and suggestion.
 - The el_form_build_and_verify prompt accepts {task} and walks through generation, verification and repair.

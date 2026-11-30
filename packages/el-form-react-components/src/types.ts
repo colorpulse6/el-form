@@ -8,16 +8,19 @@ export type GridColumns = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 // Theme presets selectable via the AutoForm `theme` prop. Maps to the
 // `data-el-form-theme` attribute on the form container; `"default"` (or
 // omitting the prop) renders no attribute.
-export type AutoFormTheme = "default" | "minimal" | "dark";
+export type AutoFormTheme =
+  | "default"
+  | "minimal"
+  | "dark"
+  | "card"
+  | "inline"
+  | "dense";
 
 // Global per-slot class map. Each entry appends to (does not replace) the
 // corresponding base `.el-form-*` class on that element, so users can layer
 // Tailwind utilities or custom CSS on top of the built-in semantic classes.
 // Note: there is intentionally no `errorSummary` slot in v1 — the error
 // summary renders inside the (overridable) `customErrorComponent`.
-// Note: fields rendered inside array items (both primitive-array item inputs
-// and nested object-array field inputs/labels) do not yet receive these
-// per-field slots; only the array-level slots below cover that container.
 export interface AutoFormClassNames {
   container?: string;
   form?: string;
@@ -126,6 +129,16 @@ export type FieldType =
 export type ComponentMap = Partial<
   Record<FieldType, React.ComponentType<AutoFormFieldProps>>
 >;
+
+/**
+ * A portable AutoForm design choice. Spread it into an AutoForm when the same
+ * visual language should be reused without introducing a preset registry.
+ */
+export interface AutoFormDesign {
+  theme?: AutoFormTheme;
+  classNames?: AutoFormClassNames;
+  componentMap?: ComponentMap;
+}
 
 export interface AutoFormProps<
   TInput extends Record<string, any>,

@@ -52,6 +52,8 @@ interface AutoFormProps<T extends Record<string, any>, Output = T> {
   initialValues?: Partial<T>;
   layout?: "grid" | "flex";
   columns?: GridColumns;
+  theme?: AutoFormTheme;
+  classNames?: AutoFormClassNames;
   onError?: (errors: FormErrors<T>) => void;
   children?: (formApi: UseFormReturn<T, Output>) => React.ReactNode;
   customErrorComponent?: React.ComponentType<AutoFormErrorProps>;
@@ -61,6 +63,7 @@ interface AutoFormProps<T extends Record<string, any>, Output = T> {
   validators?: ValidatorConfig;
   fieldValidators?: Partial<Record<keyof T, ValidatorConfig>>;
   validateOn?: "onChange" | "onBlur" | "onSubmit" | "manual";
+  noValidate?: boolean;
 
   // Button styling
   submitButtonProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
@@ -408,6 +411,10 @@ const CustomErrorComponent = ({ errors, touched }) => {
 
 Map of field types to custom components for global field customization.
 
+The component receives the native change event from AutoForm. Forward that event
+to `onChange`. It also receives the value, error state, labels, options, and an
+input ref.
+
 ```typescript
 interface ComponentMap {
   [fieldType: string]: React.ComponentType<AutoFormFieldProps>;
@@ -418,7 +425,7 @@ const CustomTextField = ({ value, onChange, error, ...props }) => (
     <input
       {...props}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={onChange}
       className={`custom-input ${error ? "error" : ""}`}
     />
     {error && <span className="custom-error">{error}</span>}
@@ -429,7 +436,7 @@ const CustomSelectField = ({ value, onChange, options, ...props }) => (
   <select
     {...props}
     value={value}
-    onChange={(e) => onChange(e.target.value)}
+    onChange={onChange}
     className="custom-select"
   >
     {options?.map((option) => (

@@ -5,6 +5,7 @@
 Install everything with `npm install el-form-react`. The library is modular, so you can install only the layer you need.
 
 Key facts:
+- AutoForm presets on the local branch: `default`, `minimal`, `dark`, `card`, `inline`, `dense`. Use a typed `AutoFormDesign` with `theme`, `classNames` and `componentMap` to reuse your own design. See [Styling and themes](https://elform.dev/docs/guides/styling-and-themes).
 - AutoForm: `import { AutoForm } from "el-form-react-components"` — pass a `schema`, get a working form. Import `"el-form-react-components/styles.css"` for zero-config styling.
 - useForm: `import { useForm } from "el-form-react-hooks"` — `register`, `handleSubmit`, `formState`, `watch`, `setError`, `clearErrors` (familiar React Hook Form API). `formState` fields: `values`, `errors` (string per field), `touched`, `isValid`, `isDirty`, `isSubmitting`, `isValidating` (async validation in flight), `isSubmitted`, `isSubmitSuccessful`, `submitCount`, `dirtyFields` (reactive, path-keyed map; reactive twin of `getDirtyFields()`).
 - Validation timing (RHF parity): `mode: "onChange" | "onBlur" | "onTouched" | "onSubmit" | "all"` (`onTouched` = validate on first blur, then every change once touched); opt-in `reValidateMode: "onChange" | "onBlur" | "onSubmit"` pins post-submit re-validation to one event (default `undefined` = unchanged).

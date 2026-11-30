@@ -23,6 +23,14 @@ it("ships the minimal and dark theme blocks", () => {
   expect(css).toMatch(/\[data-el-form-theme="dark"\]/);
   expect(css).toMatch(/\[data-el-form-theme="minimal"\]/);
 });
+it("ships card, inline and dense preset blocks with narrow viewport guards", () => {
+  for (const theme of ["card", "inline", "dense"]) {
+    expect(css).toContain(`[data-el-form-theme="${theme}"]`);
+  }
+  expect(css).toMatch(/@media \(max-width: 32rem\)/);
+  expect(css).toContain(".el-form-actions");
+  expect(css).toContain(":focus-visible");
+});
 it("has no Tailwind directives", () => {
   expect(css).not.toContain("@apply");
   expect(css).not.toContain('@import "tailwindcss"');
