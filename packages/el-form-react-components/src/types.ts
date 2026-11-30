@@ -1,6 +1,5 @@
-import { z } from "zod";
 import { ValidatorConfig } from "el-form-core";
-import { UseFormReturn } from "el-form-react-hooks";
+import type { FormErrors, FormSchema, UseFormReturn } from "el-form-react-hooks";
 import type { Path } from "el-form-react-hooks";
 
 // Grid layout types
@@ -127,21 +126,28 @@ export type ComponentMap = Partial<
   Record<FieldType, React.ComponentType<AutoFormFieldProps>>
 >;
 
-export interface AutoFormProps<T extends Record<string, any>> {
-  schema: z.ZodType<T, any, any>;
+export interface AutoFormProps<
+  TInput extends Record<string, any>,
+  TOutput = TInput
+> {
+  /**
+   * The schema validates the raw field values and supplies the parsed submit
+   * value. For Zod transforms, these can be different types.
+   */
+  schema: FormSchema<TInput, TOutput>;
   fields?: AutoFormFieldConfig[];
-  initialValues?: Partial<T>;
+  initialValues?: Partial<TInput>;
   layout?: "grid" | "flex";
   columns?: GridColumns;
   theme?: AutoFormTheme;
   classNames?: AutoFormClassNames;
-  onSubmit: (data: T) => void | Promise<void>;
-  onError?: (errors: Record<keyof T, string>) => void;
-  children?: (formApi: UseFormReturn<T>) => React.ReactNode;
+  onSubmit: (data: TOutput) => void | Promise<void>;
+  onError?: (errors: FormErrors<TInput>) => void;
+  children?: (formApi: UseFormReturn<TInput, TOutput>) => React.ReactNode;
   customErrorComponent?: React.ComponentType<AutoFormErrorProps>;
   componentMap?: Record<string, React.ComponentType<AutoFormFieldProps>>;
   validators?: ValidatorConfig;
-  fieldValidators?: Partial<Record<keyof T, ValidatorConfig>>;
+  fieldValidators?: Partial<Record<keyof TInput, ValidatorConfig>>;
   validateOn?: "onChange" | "onBlur" | "onSubmit" | "manual";
   submitButtonProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
   resetButtonProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;

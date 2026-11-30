@@ -37,9 +37,9 @@ type SchemaDrivenProps = {
 };
 
 // Back-compat props (no narrowing)
-type BackCompatProps<T extends Record<string, any>> = {
+type BackCompatProps<T extends Record<string, any>, Output = T> = {
   on?: DiscriminatorPrimitive | undefined | null;
-  form?: UseFormReturn<T>;
+  form?: UseFormReturn<T, Output>;
   children: React.ReactNode;
   // Explicitly forbid new props
   field?: never;
@@ -48,9 +48,9 @@ type BackCompatProps<T extends Record<string, any>> = {
   renderCase?: never;
 };
 
-export type FormSwitchProps<T extends Record<string, any>> =
+export type FormSwitchProps<T extends Record<string, any>, Output = T> =
   | SchemaDrivenProps
-  | BackCompatProps<T>;
+  | BackCompatProps<T, Output>;
 
 // Implementation
 const FormSwitchImpl = (props: any) => {

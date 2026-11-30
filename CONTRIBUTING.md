@@ -122,8 +122,12 @@ el-form-react (re-exports everything)
 # Run all tests
 pnpm test
 
-# Run tests for specific package
+# Run tests for a specific package
 pnpm --filter el-form-core test
+
+# Build and pack the local packages, then compile and run an isolated consumer
+# against the supported Zod majors. Add --offline with a populated pnpm store.
+pnpm test:consumer
 ```
 
 ### Writing Tests

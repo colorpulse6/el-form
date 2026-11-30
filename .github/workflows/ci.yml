@@ -53,3 +53,7 @@ jobs:
 
       - name: Test el-form-mcp (vitest)
         run: pnpm --filter el-form-mcp test
+
+      - name: Check installed packages with Zod 3 and 4
+        if: matrix.zod == '^3.22.0'
+        run: pnpm test:consumer --skip-build

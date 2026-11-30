@@ -1,7 +1,28 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { z } from "zod";
 import { AutoForm } from "../AutoForm";
+import type { AutoFormProps } from "../types";
+
+type RawValues = { amount: string };
+
+// Public API compile contract: explicit raw input generics retain their field
+// state type, while a schema can independently infer a transformed output.
+const rawSchema = z.object({ amount: z.string() });
+const explicitRawProps: AutoFormProps<RawValues> = {
+  schema: rawSchema,
+  initialValues: { amount: "" },
+  onSubmit: (values) => {
+    const amount: string = values.amount;
+    void amount;
+  },
+  children: (form) => {
+    const amount: string = form.register("amount").value;
+    void amount;
+    return null;
+  },
+};
+void explicitRawProps;
 
 beforeEach(() => {
   cleanup();
@@ -30,5 +51,50 @@ describe("AutoForm submit", () => {
     fireEvent.click(screen.getByRole("button", { name: /submit/i }));
     await waitFor(() => expect(onError).toHaveBeenCalled());
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("runs the AutoForm callback for both programmatic submit methods", async () => {
+    const schema = z.object({ amount: z.string() }).transform(({ amount }) => Number(amount));
+    const save = vi.fn();
+    let submit!: () => Promise<void>;
+    let submitAsync!: () => Promise<unknown>;
+    render(
+      <AutoForm schema={schema} initialValues={{ amount: "7" }} onSubmit={save}>
+        {form => {
+          ({ submit, submitAsync } = form);
+          return null;
+        }}
+      </AutoForm>
+    );
+    await act(async () => {
+      await submit();
+      expect(await submitAsync()).toEqual({ success: true, data: 7 });
+    });
+    expect(save.mock.calls).toEqual([[7], [7]]);
+  });
+
+  it("renders a top-level transformed schema and submits its parsed output", async () => {
+    const transformedSchema = z
+      .object({ quantity: z.string().min(1) })
+      .transform(({ quantity }) => Number(quantity));
+    const onSubmit = vi.fn();
+
+    render(
+      <AutoForm
+        schema={transformedSchema}
+        initialValues={{ quantity: "" }}
+        onSubmit={(output) => {
+          const quantity: number = output;
+          onSubmit(quantity);
+        }}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText("Quantity"), {
+      target: { value: "42" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /submit/i }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(42));
   });
 });

@@ -15,31 +15,38 @@ The `useForm` hook is the core of El Form, providing comprehensive form state ma
 
 ## Function Signature
 
-```typescript
-function useForm<T extends Record<string, any>>(
-  options: UseFormOptions<T>
-): UseFormReturn<T>;
+With a Zod schema, the hook infers the editable input and the parsed output. A form with no schema uses one type for both.
+
+```tsx
+const schema = z.object({
+  seats: z.string().regex(/^[1-9]\d*$/).transform(Number),
+});
+const form = useForm({ schema, defaultValues: { seats: "2" } });
+
+form.setValue("seats", "3"); // input is a string
+form.handleSubmit(({ seats }) => console.log(seats.toFixed(0))); // output is a number
 ```
+
+You can also declare both types with `useForm<z.input<typeof schema>, z.output<typeof schema>>({ schema })`. Existing forms with identical input and output can use `useForm<Values>({ ... })`.
 
 ## Parameters
 
-### UseFormOptions&lt;T&gt;
+### UseFormOptions
 
-```typescript
-interface UseFormOptions<T extends Record<string, any>> {
-  defaultValues?: Partial<T>;
-  validators?: ValidatorConfig;
-  onSubmit?: (values: T) => void | Promise<void>;
-  fieldValidators?: Partial<Record<keyof T, ValidatorConfig>>;
-  fileValidators?: Partial<Record<keyof T, FileValidationOptions>>;
-  mode?: "onChange" | "onBlur" | "onTouched" | "onSubmit" | "all";
-  reValidateMode?: "onChange" | "onBlur" | "onSubmit";
-  validateOn?: "onChange" | "onBlur" | "onSubmit" | "manual";
-  shouldFocusError?: boolean; // default true
-  values?: Partial<T>; // reactive external values (props/server data)
-  keepDirtyValues?: boolean; // keep mid-edit fields when reactive values change
-}
-```
+| Option | Accepts |
+| --- | --- |
+| `schema` | A Zod schema with object input. Its output can be any type. |
+| `defaultValues`, `values` | Partial input values. |
+| `validators`, `fieldValidators`, `fileValidators` | Form, field and file validation rules. |
+| `onSubmit` | A function receiving the output, optionally returning a promise. |
+| `mode`, `validateOn`, `reValidateMode` | Validation timing, described below. |
+| `shouldFocusError`, `keepDirtyValues` | Focus and synchronization behavior, described below. |
+
+#### schema
+
+The selected schema parses one submission. `handleSubmit(onValid)`, the configured `onSubmit`, and the `data` of a successful `await submitAsync()` receive its output. The fields, `watch()`, snapshots, and other validation rules retain the editable input. A parse failure blocks the callback and exposes errors by input path. Root issues use `errors.form`. Nested issues use a flat key such as `errors["items.0.name"]`. Both are optional strings in the public `FormErrors<T>` type. Async transforms and refinements are awaited.
+
+Set `schema` explicitly when you have multiple schemas. For a form configured only with `validators`, El Form selects the first Zod schema in this order: `onSubmit`, `onSubmitAsync`, `onChange`, `onBlur`, `onChangeAsync`, `onBlurAsync`. Other configured rules still gate submission. Choose `mode: "onChange"` or `mode: "onBlur"` for live checks with an explicit schema. Use `trigger("field")` to check one field on demand.
 
 #### defaultValues
 
@@ -213,7 +220,7 @@ When validation should run:
 
 #### onSubmit
 
-**Type:** `(values: T) => void | Promise<void>`  
+**Type:** `(values: Output) => void | Promise<void>`
 **Optional:** Yes
 
 Default submit handler. Can be overridden by `handleSubmit`.
@@ -400,7 +407,7 @@ const { register } = useForm<ProfileForm>({
 
 ##### handleSubmit
 
-**Type:** `(onValid: (data: T) => void, onError?: (errors: Record<keyof T, string>) => void) => (e: React.FormEvent) => void`
+**Type:** `(onValid: (data: Output) => void, onError?: (errors: FormErrors<T>) => void) => (e: React.FormEvent) => void`
 
 Creates a form submission handler with validation.
 
@@ -1078,7 +1085,7 @@ const handleSaveAndContinue = async () => {
 
 ##### submitAsync
 
-**Type:** `() => Promise<{ success: true; data: T } | { success: false; errors: Partial<Record<keyof T, string>> }>`
+**Type:** `() => Promise<{ success: true; data: Output } | { success: false; errors: FormErrors<T> }>`
 
 Submit the form and return detailed result information.
 

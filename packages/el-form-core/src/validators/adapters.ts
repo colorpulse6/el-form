@@ -1,5 +1,19 @@
 import { ValidationResult, ValidatorContext } from "./types";
 
+interface ValidationIssue {
+  readonly message: string;
+  readonly path?: readonly (PropertyKey | { readonly key: PropertyKey })[];
+}
+
+function fromIssues(issues?: readonly ValidationIssue[], fallbackPath = "form"): ValidationResult {
+  const errors: Record<string, string> = Object.create(null);
+  for (const issue of issues ?? []) {
+    const path = issue.path?.map(part => String(typeof part === "object" ? part.key : part)).join(".");
+    errors[path || fallbackPath] = issue.message;
+  }
+  return { isValid: Object.keys(errors).length === 0, errors };
+}
+
 // Schema type detection utilities
 export function isZodSchema(schema: any): boolean {
   return (
@@ -123,8 +137,16 @@ export class SchemaAdapter {
         return await this.validateAsyncFunction(schema, value, context);
       }
 
-      // For schemas, we can often use the same sync validation
-      // since most schema libraries handle async validation internally
+      if (isZodSchema(schema) && typeof schema.safeParseAsync === "function") {
+        const result = await schema.safeParseAsync(value);
+        return fromIssues(result.success ? undefined : result.error.issues, context?.fieldName);
+      }
+      if (isStandardSchema(schema)) {
+        const result = await schema["~standard"].validate(value);
+        return fromIssues(result.issues, context?.fieldName);
+      }
+
+      // The remaining adapters expose synchronous validation results.
       return this.validate(schema, value, context);
     } catch (error) {
       return {
@@ -186,33 +208,18 @@ export class SchemaAdapter {
   ): ValidationResult {
     const result = schema["~standard"].validate(value);
 
-    if (result.issues && result.issues.length > 0) {
-      const errors: Record<string, string> = {};
-      result.issues.forEach((issue: any) => {
-        const path = issue.path?.join(".") || "form";
-        errors[path] = issue.message;
-      });
-      return { isValid: false, errors };
+    if (typeof result?.then === "function") {
+      // The synchronous API cannot consume a pending result. Observe rejections
+      // here too so callers receive one validation error through this API.
+      Promise.resolve(result).catch(() => undefined);
+      throw new Error("This schema requires SchemaAdapter.validateAsync()");
     }
-
-    return { isValid: true, errors: {} };
+    return fromIssues(result.issues);
   }
 
   private static validateZod(schema: any, value: any): ValidationResult {
     const result = schema.safeParse(value);
-
-    if (!result.success) {
-      const errors: Record<string, string> = {};
-      const issues = (result.error as any).issues || [];
-      issues.forEach((err: any) => {
-        const path = Array.isArray(err.path) ? err.path.join(".") : "form";
-        errors[path || "form"] = err.message;
-      });
-
-      return { isValid: false, errors };
-    }
-
-    return { isValid: true, errors: {} };
+    return fromIssues(result.success ? undefined : result.error.issues);
   }
 
   private static validateYup(schema: any, value: any): ValidationResult {

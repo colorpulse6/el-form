@@ -2,17 +2,22 @@ import {
   ValidationEngine,
   ValidatorConfig,
   ValidatorEvent,
-  getTypeName,
-  getDiscriminatedUnionInfo,
 } from "el-form-core";
-import type { z } from "zod";
+import { parseSubmission, type FormSchema } from "./submissionSchema";
+import type { FormErrors } from "../types/errors";
 
 /**
  * Form validation utilities and managers
  * Handles field-level and form-level validation logic
  */
 
-export interface ValidationManager<T extends Record<string, any>> {
+type FormValidation<T, Output> = {
+  isValid: boolean;
+  errors: FormErrors<T>;
+  parsed?: { data: Output };
+};
+
+export interface ValidationManager<T extends Record<string, any>, Output = unknown> {
   validateField: (
     fieldName: keyof T,
     fieldValue: any,
@@ -23,7 +28,7 @@ export interface ValidationManager<T extends Record<string, any>> {
   validateForm: (
     values: Partial<T>,
     eventType?: "onChange" | "onBlur" | "onSubmit"
-  ) => Promise<{ isValid: boolean; errors: Record<keyof T, string> }>;
+  ) => Promise<FormValidation<T, Output>>;
 
   shouldValidate: (
     eventType: "onChange" | "onBlur" | "onSubmit",
@@ -51,25 +56,26 @@ export interface ValidationManager<T extends Record<string, any>> {
   validateFormAsync: (
     values: Partial<T>,
     eventType?: "onChange" | "onBlur" | "onSubmit"
-  ) => Promise<{ isValid: boolean; errors: Record<keyof T, string> }>;
+  ) => Promise<{ isValid: boolean; errors: FormErrors<T> }>;
 }
 
-export interface ValidationManagerOptions<T extends Record<string, any>> {
+export interface ValidationManagerOptions<T extends Record<string, any>, Output = unknown> {
   validationEngine: React.MutableRefObject<ValidationEngine>;
   validators: ValidatorConfig;
   fieldValidators: Partial<Record<keyof T, ValidatorConfig>>;
   mode: "onChange" | "onBlur" | "onSubmit" | "all" | "onTouched";
   validateOn?: "onChange" | "onBlur" | "onSubmit" | "manual";
   reValidateMode?: "onChange" | "onBlur" | "onSubmit";
-  schema?: z.ZodTypeAny;
+  schema?: FormSchema<T, Output>;
+  outputSchema?: FormSchema<T, Output>;
 }
 
 /**
  * Create a validation manager for handling form and field validation
  */
-export function createValidationManager<T extends Record<string, any>>(
-  options: ValidationManagerOptions<T>
-): ValidationManager<T> {
+export function createValidationManager<T extends Record<string, any>, Output = unknown>(
+  options: ValidationManagerOptions<T, Output>
+): ValidationManager<T, Output> {
   const {
     validationEngine,
     validators,
@@ -78,6 +84,7 @@ export function createValidationManager<T extends Record<string, any>>(
     validateOn,
     reValidateMode,
     schema,
+    outputSchema = schema,
   } = options;
 
   // ---------------------------------------------------------------------------
@@ -153,7 +160,6 @@ export function createValidationManager<T extends Record<string, any>>(
     ): Promise<{ isValid: boolean; errors: Record<string, string> }> => {
       const fieldKey = String(fieldName);
       const fieldConfig = (fieldValidators as any)[fieldKey];
-      if (!fieldConfig && !validators) return { isValid: true, errors: {} };
 
       const event: ValidatorEvent = {
         type: eventType,
@@ -193,37 +199,16 @@ export function createValidationManager<T extends Record<string, any>>(
         }
       }
 
-      // Schema validation for discriminated unions
-      if (result.isValid && schema) {
-        try {
-          // For discriminated union validation, we need to validate the entire form
-          // against the schema when the discriminator field changes
-          // const { getTypeName } = require("el-form-core");
-          if (getTypeName(schema) === "ZodDiscriminatedUnion") {
-            const discriminatorField = String(fieldName);
-            // If this is the discriminator field, validate the entire discriminated union
-            // const { getDiscriminatedUnionInfo } = require("el-form-core");
-            const du = getDiscriminatedUnionInfo(schema);
-            if (du && du.discriminator === discriminatorField) {
-              // Validate the discriminated union
-              const parseResult = schema.safeParse(formValues);
-              if (!parseResult.success) {
-                result = {
-                  isValid: false,
-                  errors: {
-                    [String(fieldName)]: parseResult.error.issues
-                      .filter((err) => err.path.includes(discriminatorField))
-                      .map((err) => err.message)
-                      .join(", "),
-                  },
-                };
-              }
-            }
-          }
-        } catch (error: unknown) {
-          // If schema validation fails, don't break the form
-          console.warn("Schema validation error:", error);
-        }
+      // An explicit schema also supports trigger("field") and opt-in editing
+      // validation. Only report the requested field's issue. A validation
+      // rule that already uses this schema will perform its own check.
+      const schemaInAsyncRule = eventType === "onSubmit"
+        ? [validators.onChangeAsync, validators.onBlurAsync, validators.onSubmitAsync].includes(schema)
+        : validators[`${eventType}Async`] === schema;
+      if (result.isValid && schema && validators[eventType] !== schema && !schemaInAsyncRule) {
+        const parsed = await parseSubmission(schema, formValues);
+        const error = parsed.success ? undefined : parsed.errors[fieldName];
+        if (error !== undefined) return { isValid: false, errors: { [fieldKey]: error } };
       }
 
       return result;
@@ -233,7 +218,7 @@ export function createValidationManager<T extends Record<string, any>>(
     validateForm: async (
       values: Partial<T>,
       eventType: "onChange" | "onBlur" | "onSubmit" = "onSubmit"
-    ): Promise<{ isValid: boolean; errors: Record<keyof T, string> }> => {
+    ): Promise<FormValidation<T, Output>> => {
       // The sync validator keys the core engine understands.
       const SYNC_KEYS = ["onChange", "onBlur", "onSubmit"] as const;
       // Which of those keys are actually configured on a given validator config.
@@ -279,6 +264,7 @@ export function createValidationManager<T extends Record<string, any>>(
             : [eventType];
 
         for (const key of keysToRun) {
+          if (eventType === "onSubmit" && validators[key] === outputSchema) continue;
           const event: ValidatorEvent = { type: key, isAsync: false };
           const formResult = await validationEngine.current.validateForm(
             values,
@@ -293,26 +279,17 @@ export function createValidationManager<T extends Record<string, any>>(
         }
       }
 
-      // Schema validation
-      if (schema && isValid) {
-        try {
-          const parseResult = schema.safeParse(values);
-          if (!parseResult.success) {
-            isValid = false;
-            // Convert Zod errors to our error format
-            parseResult.error.issues.forEach((err) => {
-              const fieldName = err.path.join(".");
-              if (!allErrors[fieldName]) {
-                allErrors[fieldName] = err.message;
-              }
-            });
-          }
-        } catch (error: unknown) {
-          console.warn("Schema validation error:", error);
-        }
+      // Keep errors from every synchronous rule, including the schema when
+      // registered on a synchronous event. Async-only rules wait for a clean pass.
+      const schemaIsSyncRule = SYNC_KEYS.some(key => validators[key] === outputSchema);
+      const errors = allErrors as FormErrors<T>;
+      if (outputSchema && eventType === "onSubmit" && (isValid || schemaIsSyncRule)) {
+        const parsed = await parseSubmission(outputSchema, values);
+        if (parsed.success) return { isValid, errors, parsed };
+        Object.assign(allErrors, parsed.errors);
+        return { isValid: false, errors };
       }
-
-      return { isValid, errors: allErrors as Record<keyof T, string> };
+      return { isValid, errors };
     },
 
     // -------------------------------------------------------------------------
@@ -365,7 +342,7 @@ export function createValidationManager<T extends Record<string, any>>(
     validateFormAsync: async (
       values: Partial<T>,
       eventType: "onChange" | "onBlur" | "onSubmit" = "onSubmit"
-    ): Promise<{ isValid: boolean; errors: Record<keyof T, string> }> => {
+    ): Promise<{ isValid: boolean; errors: FormErrors<T> }> => {
       const ASYNC_KEYS = ["onChangeAsync", "onBlurAsync", "onSubmitAsync"] as const;
       const allErrors: Record<string, string> = {};
       let isValid = true;
@@ -400,7 +377,8 @@ export function createValidationManager<T extends Record<string, any>>(
       // Run form-level async validators
       if (validators) {
         for (const type of asyncEventTypes(validators)) {
-          if (!(validators as any)[`${type}Async`]) continue;
+          const rule = (validators as any)[`${type}Async`];
+          if (!rule || (eventType === "onSubmit" && rule === outputSchema)) continue;
           const event: ValidatorEvent = { type: type as "onChange" | "onBlur" | "onSubmit", isAsync: true };
           const r = await validationEngine.current.validateForm(values, validators, event);
           if (!r.isValid) {
@@ -410,7 +388,7 @@ export function createValidationManager<T extends Record<string, any>>(
         }
       }
 
-      return { isValid, errors: allErrors as Record<keyof T, string> };
+      return { isValid, errors: allErrors as FormErrors<T> };
     },
   };
 }

@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+
+/**
+ * Compiles a clean consumer against packed public packages. This deliberately
+ * avoids workspace path aliases so it catches published declaration failures.
+ *
+ * It runs three installs sequentially: Zod 3.22.0, 3.25.76, and 4.0.17, with
+ * TypeScript 5.2.2. Pass `--offline` when a populated pnpm store is available.
+ * The consumer itself never writes a lockfile.
+ */
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const scratch = mkdtempSync(join(tmpdir(), "el-form-p8-consumer-"));
+const tarballs = join(scratch, "tarballs");
+const consumer = join(scratch, "consumer");
+const packageNames = [
+  "el-form-core",
+  "el-form-react-hooks",
+  "el-form-react-components",
+  "el-form-react",
+];
+const zodVersions = ["3.22.0", "3.25.76", "4.0.17"];
+const offline = process.argv.includes("--offline");
+const skipBuild = process.argv.includes("--skip-build");
+
+function run(command, args, cwd = root) {
+  process.stdout.write(`\n$ ${command} ${args.join(" ")}\n`);
+  execFileSync(command, args, { cwd, stdio: "inherit" });
+}
+
+function writeJson(path, value) {
+  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function packPackages() {
+  mkdirSync(tarballs, { recursive: true });
+  for (const packageName of packageNames) {
+    if (!skipBuild) run("pnpm", ["--filter", packageName, "run", "build"]);
+    run(
+      "pnpm",
+      ["pack", "--pack-destination", tarballs],
+      join(root, "packages", packageName)
+    );
+  }
+}
+
+function tarballFor(packageName) {
+  if (!packageNames.includes(packageName)) {
+    throw new Error(`Unknown package: ${packageName}`);
+  }
+  const packageJson = JSON.parse(
+    readFileSync(join(root, "packages", packageName, "package.json"), "utf8")
+  );
+  const tarball = join(tarballs, `${packageName}-${packageJson.version}.tgz`);
+  if (!existsSync(tarball)) throw new Error(`Missing packed tarball: ${tarball}`);
+  return tarball;
+}
+
+function writeConsumer(zodVersion) {
+  rmSync(consumer, { recursive: true, force: true });
+  mkdirSync(consumer, { recursive: true });
+  const localPackages = Object.fromEntries(
+    packageNames.map((packageName) => [
+      packageName,
+      `file:${tarballFor(packageName)}`,
+    ])
+  );
+  writeJson(join(consumer, "package.json"), {
+    name: "el-form-p8-installed-consumer",
+    private: true,
+    type: "module",
+    packageManager: "pnpm@8.15.0",
+    dependencies: {
+      ...localPackages,
+      react: "18.3.1",
+      "react-dom": "18.3.1",
+      zod: zodVersion,
+    },
+    devDependencies: {
+      "@types/react": "18.3.23",
+      "@types/react-dom": "18.3.7",
+      typescript: "5.2.2",
+    },
+    pnpm: {
+      overrides: localPackages,
+    },
+  });
+  writeJson(join(consumer, "tsconfig.json"), {
+    compilerOptions: {
+      strict: true,
+      noEmit: true,
+      jsx: "react-jsx",
+      target: "ES2020",
+      module: "ESNext",
+      moduleResolution: "Bundler",
+      skipLibCheck: true,
+    },
+    include: ["index.tsx"],
+  });
+  writeFileSync(
+    join(consumer, "index.tsx"),
+    `import { AutoForm } from "el-form-react-components";
+import { AutoForm as UmbrellaAutoForm, useForm as umbrellaUseForm } from "el-form-react";
+import { useForm } from "el-form-react-hooks";
+import { z } from "zod";
+
+export type UmbrellaStyles = typeof import("el-form-react/styles.css");
+export type ComponentStyles = typeof import("el-form-react-components/styles.css");
+
+const transformed = z
+  .object({ amount: z.string().min(1) })
+  .transform(({ amount }) => ({ amount: Number(amount) }));
+
+export function InferredAutoForm() {
+  return (
+    <AutoForm
+      schema={transformed}
+      initialValues={{ amount: "" }}
+      onSubmit={(output) => {
+        const amount: number = output.amount;
+        void amount;
+        // @ts-expect-error transformed output must not degrade to any
+        const notAString: string = output.amount;
+        void notAString;
+      }}
+    />
+  );
+}
+
+export function InferredUseForm() {
+  const form = useForm({ schema: transformed, defaultValues: { amount: "" } });
+  form.handleSubmit((output) => {
+    const amount: number = output.amount;
+    void amount;
+  });
+  return null;
+}
+
+export function UmbrellaExports() {
+  const form = umbrellaUseForm({ schema: transformed, defaultValues: { amount: "" } });
+  form.handleSubmit((output) => {
+    const amount: number = output.amount;
+    void amount;
+  });
+  return <UmbrellaAutoForm schema={transformed} initialValues={{ amount: "" }} onSubmit={() => {}} />;
+}
+
+type RawValues = { amount: string };
+const rawSchema = z.object({ amount: z.string() });
+
+export function ExplicitRawAutoForm() {
+  return (
+    <AutoForm<RawValues>
+      schema={rawSchema}
+      initialValues={{ amount: "" }}
+      onSubmit={(values) => {
+        const amount: string = values.amount;
+        void amount;
+      }}
+    >
+      {(form) => {
+        const amount: string = form.register("amount").value;
+        void amount;
+        return null;
+      }}
+    </AutoForm>
+  );
+}
+`
+  );
+  writeFileSync(
+    join(consumer, "runtime.mjs"),
+    `import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AutoForm, useForm } from "el-form-react";
+import { z } from "zod";
+
+const schema = z
+  .object({ amount: z.string().min(1) })
+  .transform(({ amount }) => ({ amount: Number(amount) }));
+
+const markup = renderToStaticMarkup(
+  React.createElement(AutoForm, {
+    schema,
+    initialValues: { amount: "" },
+    onSubmit: () => {},
+  })
+);
+if (!markup.includes('name="amount"')) {
+  throw new Error("Packed AutoForm did not render the transformed schema input field");
+}
+
+let captured;
+function CaptureForm() {
+  captured = useForm({ schema, defaultValues: { amount: "42" } });
+  return null;
+}
+renderToStaticMarkup(React.createElement(CaptureForm));
+const result = await captured.submitAsync();
+if (!result.success || result.data.amount !== 42) {
+  throw new Error("Packed useForm did not return decoded output: " + JSON.stringify(result));
+}
+console.log("runtime passed");
+`
+  );
+}
+
+try {
+  packPackages();
+  for (const zodVersion of zodVersions) {
+    writeConsumer(zodVersion);
+    process.stdout.write(`\n== Installed consumer: Zod ${zodVersion}, TypeScript 5.2.2 ==\n`);
+    run(
+      "pnpm",
+      [
+        "install",
+        ...(offline ? ["--offline"] : []),
+        "--ignore-scripts",
+        "--no-lockfile",
+      ],
+      consumer
+    );
+    run("pnpm", ["exec", "tsc", "--noEmit", "--project", "tsconfig.json"], consumer);
+    run("node", ["runtime.mjs"], consumer);
+  }
+  process.stdout.write("\nP8 installed-consumer compatibility passed.\n");
+} finally {
+  rmSync(scratch, { recursive: true, force: true });
+}

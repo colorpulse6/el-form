@@ -103,6 +103,19 @@ describe("SchemaAdapter.validateAsync", () => {
     });
   });
 
+  it("awaits Standard Schema issues and preserves structured path segments", async () => {
+    const schema = {
+      "~standard": {
+        validate: async () => ({ issues: [{ path: ["items", { key: 0 }, "name"], message: "Taken" }] }),
+      },
+    };
+    expect(SchemaAdapter.validate(schema, {}).isValid).toBe(false);
+    expect(await SchemaAdapter.validateAsync(schema, {})).toEqual({
+      isValid: false,
+      errors: { "items.0.name": "Taken" },
+    });
+  });
+
   it("wraps thrown async errors under the contextual field key", async () => {
     await expect(
       SchemaAdapter.validateAsync(

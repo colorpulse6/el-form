@@ -26,7 +26,7 @@ function AsyncValidationForm({
     defaultValues: { username: "", email: "" },
     validateOn: "onChange",
     validators: {
-      onChangeAsync: async ({ value: _value, values }) => {
+      onChangeAsync: async ({ value: _value, values }: { value: unknown; values: Partial<FormData> }) => {
         onValidate?.(values);
         const result = schema.safeParse(values);
         if (!result.success) {
@@ -54,7 +54,7 @@ function RapidInputForm() {
     validateOn: "onChange",
     fieldValidators: {
       username: {
-        onChange: ({ value }) => {
+        onChange: ({ value }: { value: string }) => {
           if (value && value.length < 3) {
             return "Too short";
           }

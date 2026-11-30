@@ -38,7 +38,7 @@ export type Path<T, Prev extends string = never> = T extends Primitive
   : {
       [K in Extract<keyof T, string>]: T[K] extends Primitive
         ? K | Prev
-        : T[K] extends readonly any[] | any[]
+        : NonNullable<T[K]> extends readonly any[] | any[]
         ? ArrayPaths<K, ArrayElem<T[K]>> | Prev
         : K | `${K}.${Path<T[K], Prev>}` | Prev;
     }[Extract<keyof T, string>];
@@ -50,7 +50,7 @@ export type PathValue<
 > = P extends `${infer K}.${infer Rest}`
   ? K extends `${infer Key}[${number}]`
     ? Key extends keyof T
-      ? T[Key] extends readonly any[] | any[]
+      ? NonNullable<T[Key]> extends readonly any[] | any[]
         ? PathValue<ArrayElem<T[Key]>, Rest>
         : never
       : never
@@ -63,7 +63,7 @@ export type PathValue<
     : never
   : P extends `${infer K}[${number}]`
   ? K extends keyof T
-    ? T[K] extends readonly any[] | any[]
+    ? NonNullable<T[K]> extends readonly any[] | any[]
       ? ArrayElem<T[K]>
       : never
     : never

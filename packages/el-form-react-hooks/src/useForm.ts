@@ -1,8 +1,15 @@
 import { useState, useCallback, useRef, useEffect } from "react";
+import type { ValidatorConfig } from "el-form-core";
+import {
+  submissionSchema,
+  type FormSchema,
+  type ValidatorSchema,
+} from "./utils/submissionSchema";
 import type { Path, PathValue, RegisterReturn } from "./types/path";
 import { deepEqual } from "./utils/equality";
 import {
   FormState,
+  UseFormBaseOptions,
   UseFormOptions,
   UseFormReturn,
   ResetOptions,
@@ -25,11 +32,41 @@ import {
   createArrayOperationsManager,
   getFileInfo,
   getFilePreview,
+  isNativeFile,
+  isNativeFileList,
 } from "./utils";
 
+// `NoInfer` became a TypeScript intrinsic after the project's supported 5.2
+// floor. Keep schema inference stable without emitting that newer global name.
+type NoInferValue<T> = [T][T extends any ? 0 : never];
+
+export function useForm<Input extends Record<string, any>, Output>(
+  options: UseFormOptions<NoInferValue<Input>, NoInferValue<Output>> & {
+    schema: FormSchema<Input, Output>;
+  }
+): UseFormReturn<Input, Output>;
+export function useForm<Rules>(
+  options: Rules extends ValidatorConfig
+    ? UseFormBaseOptions<
+        ValidatorSchema<Rules>["_input"],
+        ValidatorSchema<Rules>["_output"]
+      > & {
+        schema?: undefined;
+        validators: Rules & ([ValidatorSchema<Rules>] extends [never] ? never : unknown);
+      }
+    : never
+): UseFormReturn<ValidatorSchema<Rules>["_input"], ValidatorSchema<Rules>["_output"]>;
+// Keep one-generic type queries (for example ReturnType<typeof useForm<Values>>)
+// on the legacy input-equals-output surface. TypeScript selects the final
+// overload when instantiating an overloaded function in a type query.
 export function useForm<T extends Record<string, any>>(
   options: UseFormOptions<T>
-): UseFormReturn<T> {
+): UseFormReturn<T>;
+export function useForm<T extends Record<string, any>, Output = T>(
+  options: UseFormBaseOptions<T, Output> & {
+    schema?: FormSchema<T, Output>;
+  }
+): UseFormReturn<T, Output> {
   const {
     defaultValues = {},
     validators = {},
@@ -141,14 +178,16 @@ export function useForm<T extends Record<string, any>>(
       }));
     }
   }, [externalValues, keepDirtyValues]);
-  const validationManager = createValidationManager<T>({
+  const outputSchema = submissionSchema(schema, validators);
+  const validationManager = createValidationManager<T, Output>({
     validationEngine,
     validators,
     fieldValidators,
     mode,
     validateOn,
     reValidateMode,
-    schema, // Pass schema for discriminated union validation
+    schema,
+    outputSchema,
   });
 
   const fieldOperations = createFieldOperationsManager<T>({
@@ -165,7 +204,7 @@ export function useForm<T extends Record<string, any>>(
     defaultValues,
   });
 
-  const submitOperations = createSubmitOperationsManager<T>({
+  const submitOperations = createSubmitOperationsManager<T, Output>({
     formState,
     setFormState,
     validationManager,
@@ -247,7 +286,7 @@ export function useForm<T extends Record<string, any>>(
 
         // Generate preview for single file
         let preview: string | null = null;
-        if (value instanceof File) {
+        if (isNativeFile(value)) {
           preview = await getFilePreview(value);
         }
 
@@ -496,11 +535,11 @@ export function useForm<T extends Record<string, any>>(
       // Return different props for file inputs based on the current value type
       const currentValue = getNestedValue(formState.values, name);
       if (
-        currentValue instanceof File ||
-        currentValue instanceof FileList ||
+        isNativeFile(currentValue) ||
+        isNativeFileList(currentValue) ||
         (Array.isArray(currentValue) &&
           currentValue.length > 0 &&
-          currentValue[0] instanceof File)
+          isNativeFile(currentValue[0]))
       ) {
         return {
           ...baseProps,
@@ -532,7 +571,7 @@ export function useForm<T extends Record<string, any>>(
     (name: string, file: File) => {
       const currentValue = getNestedValue(formState.values, name);
 
-      if (currentValue instanceof FileList || Array.isArray(currentValue)) {
+      if (isNativeFileList(currentValue) || Array.isArray(currentValue)) {
         // Add to existing files
         const newFiles = [...Array.from(currentValue), file];
         formStateManager.setValue(name, newFiles);
@@ -551,7 +590,7 @@ export function useForm<T extends Record<string, any>>(
 
       if (
         typeof index === "number" &&
-        (currentValue instanceof FileList || Array.isArray(currentValue))
+        (isNativeFileList(currentValue) || Array.isArray(currentValue))
       ) {
         // Remove specific file by index
         const files = Array.from(currentValue);

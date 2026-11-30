@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { z } from "zod";
 import { ValidationEngine } from "../engine";
-import { SchemaAdapter } from "../adapters";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -104,13 +103,8 @@ describe("sync debounce (new — validationDebounceMs)", () => {
 
   it("coalesces rapid sync FORM validations with validationDebounceMs", async () => {
     const engine = new ValidationEngine();
-    // Use a real schema (NOT a function) so the form-level schema-validate path —
-    // the one that debounces — is exercised. Spy on SchemaAdapter.validate to count
-    // real schema evaluations (zod v4 resolves via the Standard Schema branch, so
-    // spying on safeParse would miss it; SchemaAdapter.validate is the choke point
-    // the debounce wraps regardless of which library branch runs).
-    const schema = z.object({ name: z.string().min(1) });
-    const validateSpy = vi.spyOn(SchemaAdapter, "validate");
+    const observe = vi.fn((_values: { name: string }) => true);
+    const schema = z.object({ name: z.string().min(1) }).refine(observe);
     const config: any = { onChange: schema, validationDebounceMs: 200 };
     const ev: any = { type: "onChange", isAsync: false };
 
@@ -121,10 +115,8 @@ describe("sync debounce (new — validationDebounceMs)", () => {
     await vi.advanceTimersByTimeAsync(250);
     await last;
 
-    expect(validateSpy).toHaveBeenCalledTimes(1); // debounced to a single run
-    expect(validateSpy).toHaveBeenLastCalledWith(schema, { name: "abc" });
-
-    validateSpy.mockRestore();
+    expect(observe).toHaveBeenCalledTimes(1);
+    expect(observe.mock.calls[0][0]).toEqual({ name: "abc" });
   });
 });
 

@@ -16,28 +16,40 @@ The `AutoForm` component automatically generates forms from schemas with intelli
 ## Component Signature
 
 ```typescript
-function AutoForm<T extends Record<string, any>>(
-  props: AutoFormProps<T>
+function AutoForm<T extends Record<string, any>, Output = T>(
+  props: AutoFormProps<T, Output>
 ): JSX.Element;
 ```
 
+A Zod schema supplies both type arguments. AutoForm renders controls from its input object. `initialValues` and the child form’s `register` use `z.input<typeof schema>`. The submit callback receives `z.output<typeof schema>`, including a scalar returned by a top-level transform.
+
+```tsx
+const seats = z.object({ count: z.string().regex(/^[1-9]\d*$/) })
+  .transform(({ count }) => Number(count));
+
+<AutoForm schema={seats} initialValues={{ count: "2" }}
+  onSubmit={count => saveSeatCount(count)} />
+```
+
+`saveSeatCount` receives the number `2` when someone submits the initial value. Programmatic submission through the child form uses the same parser and callback.
+
 ## Props
 
-### AutoFormProps&lt;T&gt;
+### AutoFormProps&lt;T, Output&gt;
 
 ```typescript
-interface AutoFormProps<T extends Record<string, any>> {
+interface AutoFormProps<T extends Record<string, any>, Output = T> {
   // Required props
-  schema: z.ZodType<T, any, any>;
-  onSubmit: (data: T) => void | Promise<void>;
+  schema: FormSchema<T, Output>;
+  onSubmit: (data: Output) => void | Promise<void>;
 
   // Optional configuration
   fields?: AutoFormFieldConfig[];
   initialValues?: Partial<T>;
   layout?: "grid" | "flex";
   columns?: GridColumns;
-  onError?: (errors: Record<keyof T, string>) => void;
-  children?: (formApi: UseFormReturn<T>) => React.ReactNode;
+  onError?: (errors: FormErrors<T>) => void;
+  children?: (formApi: UseFormReturn<T, Output>) => React.ReactNode;
   customErrorComponent?: React.ComponentType<AutoFormErrorProps>;
   componentMap?: ComponentMap;
 
@@ -54,7 +66,7 @@ interface AutoFormProps<T extends Record<string, any>> {
 
 #### schema (Required)
 
-**Type:** `z.ZodType<T, any, any>`
+**Type:** `FormSchema<T, Output>`
 
 The Zod schema that defines the form structure and validation rules. AutoForm analyzes this schema to automatically generate appropriate field types.
 
@@ -86,7 +98,7 @@ const userSchema = z.object({
 
 #### onSubmit (Required)
 
-**Type:** `(data: T) => void | Promise<void>`
+**Type:** `(data: Output) => void | Promise<void>`
 
 Function called when the form is successfully submitted with valid data.
 
@@ -288,7 +300,7 @@ const handleError = (errors) => {
 
 #### children (Render Props)
 
-**Type:** `(formApi: UseFormReturn<T>) => React.ReactNode`  
+**Type:** `(formApi: UseFormReturn<T, Output>) => React.ReactNode`
 **Optional:** Yes
 
 Render prop function that provides access to the underlying form API for advanced customization.

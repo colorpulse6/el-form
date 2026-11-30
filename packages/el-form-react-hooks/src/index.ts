@@ -18,6 +18,7 @@ export type {
   UseFormOptions,
   UseFormReturn,
   FormState,
+  FormErrors,
   FieldState,
   ResetOptions,
   SetFocusOptions,
@@ -31,3 +32,5 @@ export type {
   ArrayElement,
 } from "./types";
 export type { Path, PathValue, RegisterReturn } from "./types/path";
+
+export type { FormSchema } from "./utils/submissionSchema";

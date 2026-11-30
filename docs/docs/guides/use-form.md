@@ -81,6 +81,32 @@ function SignupForm() {
 
 ## Validation Approaches
 
+### Submit a transformed value
+
+A quantity field can keep the exact text a person is editing, then submit a number. Give the schema the input type produced by the field and perform the conversion in the schema.
+
+```tsx
+import { useForm } from "el-form-react";
+import { z } from "zod";
+
+const order = z.object({
+  quantity: z.string().regex(/^[1-9]\d*$/, "Enter a positive whole number").transform(Number),
+});
+
+export function OrderForm({ save }: { save: (data: z.output<typeof order>) => Promise<void> }) {
+  const form = useForm({ schema: order, defaultValues: { quantity: "" } });
+  return (
+    <form onSubmit={form.handleSubmit(save)}>
+      <label>Quantity <input inputMode="numeric" {...form.register("quantity")} /></label>
+      {form.formState.errors.quantity && <p role="alert">{form.formState.errors.quantity}</p>}
+      <button disabled={form.formState.isSubmitting}>Save</button>
+    </form>
+  );
+}
+```
+
+Typing `"12"` leaves `form.watch("quantity")` as text. Saving sends `{ quantity: 12 }`. An empty field shows the schema message and keeps the form open. The same input/output split applies to `AutoForm` and to programmatic submission.
+
 ### Custom Validation Functions
 
 Sometimes you need validation logic that no schema library provides:

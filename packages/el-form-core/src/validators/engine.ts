@@ -65,10 +65,10 @@ export class ValidationEngine {
         return this.debounce(
           `${context.fieldName}-${event.type}`,
           debounceMs,
-          () => SchemaAdapter.validate(validator, value, context)
+          () => SchemaAdapter.validateAsync(validator, value, context)
         );
       }
-      return SchemaAdapter.validate(validator, value, context);
+      return SchemaAdapter.validateAsync(validator, value, context);
     }
   }
 
@@ -252,11 +252,11 @@ export class ValidationEngine {
     const debounceMs = config.validationDebounceMs || 0;
     if (debounceMs > 0) {
       return this.debounce(`form-${event.type}`, debounceMs, () =>
-        SchemaAdapter.validate(validator, context.value)
+        SchemaAdapter.validateAsync(validator, context.value)
       );
     }
 
-    return SchemaAdapter.validate(validator, context.value);
+    return SchemaAdapter.validateAsync(validator, context.value);
   }
 
   private async validateFormAsync(

@@ -1,3 +1,4 @@
+import type { FormErrors } from "el-form-react-hooks";
 import { useState, type FocusEvent } from "react";
 import { useForm } from "el-form-react-hooks";
 import z from "zod";
@@ -185,7 +186,7 @@ export function FormControlsLab() {
     logOperation("handleSubmit valid");
   };
 
-  const onError = (errors: Record<keyof FormControlsValues, string>) => {
+  const onError = (errors: FormErrors<FormControlsValues>) => {
     setSubmitResult({
       source: "handleSubmit onError",
       success: false,
@@ -321,7 +322,7 @@ export function FormControlsLab() {
               htmlFor="profile-city"
               required
               error={
-                (formState.errors as Record<string, string>)["profile.city"]
+                formState.errors["profile.city"]
               }
             >
               <input

@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
-import React from "react";
 import { useFormContext } from "../FormContext";
 import { useForm, FormProvider } from "..";
 

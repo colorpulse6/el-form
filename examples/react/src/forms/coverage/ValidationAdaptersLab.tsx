@@ -1,3 +1,4 @@
+import type { FormErrors } from "el-form-react-hooks";
 import { useState } from "react";
 import { useForm, type UseFormOptions } from "el-form-react-hooks";
 import {
@@ -32,7 +33,7 @@ type AdapterResult =
       branch: BranchId;
       success: false;
       outcome: "failure";
-      errors: Record<string, string>;
+      errors: FormErrors<AdapterValues>;
     };
 
 type AdapterBranch = {
@@ -210,12 +211,12 @@ function AdapterMiniForm({ branch }: { branch: AdapterBranch }) {
     });
   };
 
-  const onError = (validationErrors: Record<keyof AdapterValues, string>) => {
+  const onError = (validationErrors: FormErrors<AdapterValues>) => {
     setResult({
       branch: branch.id,
       success: false,
       outcome: "failure",
-      errors: validationErrors as Record<string, string>,
+      errors: validationErrors,
     });
   };
 

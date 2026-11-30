@@ -130,8 +130,9 @@ Detail lives in the linked docs.
 - [~] **P2 — `formState` completeness** — ✅ **trio shipped** (PR #82, `@3.15.0`):
       `isSubmitted`/`isSubmitSuccessful`/`submitCount`. **P2b remaining:** `isValidating`
       (~8 async sites) + reactive `dirtyFields` (~14 `isDirty` sites) — each a fresh slice.
-- [ ] **P8 — Distinct input/output types** from schema transforms (`z.input`/`z.output`; RHF
-      resolvers v5 `useForm<Input,Ctx,Output>`). See parity audit.
+- [x] **P8 — Distinct input/output types** implemented on the December 1 local roadmap branch.
+      `useForm` and `AutoForm` retain schema input while editing and submit parsed Zod output.
+      See the [input and output example](docs/docs/api/use-form.md#schema).
 
 **From the agent-first positioning**
 ([`strategy/2026-06-09-agent-first-positioning.md`](docs/superpowers/strategy/2026-06-09-agent-first-positioning.md)):

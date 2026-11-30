@@ -41,10 +41,14 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.js"
     },
-    "./styles.css": "./dist/styles.css"
+    "./styles.css": {
+      "types": "./src/styles.d.ts",
+      "default": "./dist/styles.css"
+    }
   },
   "files": [
-    "dist"
+    "dist",
+    "src/styles.d.ts"
   ],
   "scripts": {
     "build": "tsup && pnpm run build:css",

@@ -1,3 +1,4 @@
+import type { FormErrors } from "el-form-react-hooks";
 import { useState } from "react";
 import { FormProvider, useForm, type UseFormReturn } from "el-form-react-hooks";
 import {
@@ -52,7 +53,7 @@ type ResultState =
   | { status: "idle" }
   | { status: "prefilled"; data: unknown }
   | { status: "valid"; data: unknown }
-  | { status: "error"; errors: Record<string, string> };
+  | { status: "error"; errors: Partial<Record<string, string>> };
 
 function formatJson(value: unknown) {
   return JSON.stringify(value, null, 2);
@@ -163,7 +164,7 @@ function FieldComponentsSection() {
     setResult({ status: "valid", data: values });
   };
 
-  const handleError = (errors: Record<keyof FieldComponentValues, string>) => {
+  const handleError = (errors: FormErrors<FieldComponentValues>) => {
     setResult({ status: "error", errors });
   };
 
@@ -405,7 +406,7 @@ function AutoFormSection() {
         onError={(errors) => {
           setErrorResult({
             status: "error",
-            errors: errors as Record<string, string>,
+            errors,
           });
           setSubmitResult({ status: "idle" });
         }}

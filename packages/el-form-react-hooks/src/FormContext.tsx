@@ -32,14 +32,14 @@ const DiscriminatedUnionContext = createContext<
 >(undefined);
 
 // Provider component
-export function FormProvider<T extends Record<string, any>>({
+export function FormProvider<T extends Record<string, any>, Output = T>({
   children,
   form,
   formId,
   schema,
 }: {
   children: React.ReactNode;
-  form: UseFormReturn<T>;
+  form: UseFormReturn<T, Output>;
   formId?: string;
   schema?: any;
 }) {
@@ -71,7 +71,7 @@ export function FormProvider<T extends Record<string, any>>({
 
   // Stable context value that always exposes the latest form via getter without changing identity
   const stableContextRef = useRef<{
-    form: UseFormReturn<T>;
+    form: UseFormReturn<T, Output>;
     formId?: string;
   }>();
   if (!stableContextRef.current) {
@@ -85,7 +85,7 @@ export function FormProvider<T extends Record<string, any>>({
       enumerable: true,
     });
     stableContextRef.current = holder as {
-      form: UseFormReturn<T>;
+      form: UseFormReturn<T, Output>;
       formId?: string;
     };
   }
@@ -152,20 +152,20 @@ export function FormProvider<T extends Record<string, any>>({
 
 // Hook to access form context with proper typing
 export function useFormContext<
-  T extends Record<string, any> = any
->(): FormContextValue<T> {
+  T extends Record<string, any> = any, Output = T
+>(): FormContextValue<T, Output> {
   const context = useContext(FormContext);
   if (!context) {
     throw new Error("useFormContext must be used within a FormProvider");
   }
-  return context as FormContextValue<T>;
+  return context as FormContextValue<T, Output>;
 }
 
 // Convenience hook to get just the form
 export function useFormState<
-  T extends Record<string, any> = any
->(): UseFormReturn<T> {
-  const { form } = useFormContext<T>();
+  T extends Record<string, any> = any, Output = T
+>(): UseFormReturn<T, Output> {
+  const { form } = useFormContext<T, Output>();
   return form;
 }
 
