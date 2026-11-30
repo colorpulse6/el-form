@@ -37,13 +37,13 @@ export interface FieldOperationsOptions<T extends Record<string, any>> {
 export function createFieldOperationsManager<T extends Record<string, any>>(
   options: FieldOperationsOptions<T>
 ): FieldOperationsManager<T> {
-  const { formState, setFormState, dirtyManager, defaultValues } = options;
+  const { formState, setFormState, dirtyManager } = options;
 
   return {
     // Form State Utilities
     isFieldDirty: (name: string): boolean => {
       const curr = getNestedValue(formState.values, name);
-      const def = getNestedValue(defaultValues as any, name);
+      const def = getNestedValue(options.defaultValues as any, name);
       return dirtyManager.checkFieldIsDirty(name as any, curr, def);
     },
 
@@ -111,7 +111,7 @@ export function createFieldOperationsManager<T extends Record<string, any>>(
           dirtyManager.checkFieldIsDirty(
             fieldName,
             formState.values[fieldName],
-            (defaultValues as any)[fieldName]
+            (options.defaultValues as any)[fieldName]
           )
         ) {
           dirtyFields[fieldName] = true;
@@ -132,7 +132,7 @@ export function createFieldOperationsManager<T extends Record<string, any>>(
 
       setFormState((prev) => {
         const newValues = { ...prev.values };
-        (newValues as any)[name] = (defaultValues as any)[name];
+        (newValues as any)[name] = (options.defaultValues as any)[name];
 
         const newErrors = { ...prev.errors };
         delete newErrors[name];
@@ -154,7 +154,7 @@ export function createFieldOperationsManager<T extends Record<string, any>>(
       isDirty: dirtyManager.checkFieldIsDirty(
         name,
         formState.values[name],
-        (defaultValues as any)[name]
+        (options.defaultValues as any)[name]
       ),
       isTouched: Boolean(formState.touched[name]),
       error: formState.errors[name],
@@ -166,7 +166,7 @@ export function createFieldOperationsManager<T extends Record<string, any>>(
         return dirtyManager.checkFieldIsDirty(
           name,
           formState.values[name],
-          (defaultValues as any)[name]
+          (options.defaultValues as any)[name]
         );
       }
       return formState.isDirty;

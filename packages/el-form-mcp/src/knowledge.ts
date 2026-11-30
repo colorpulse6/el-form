@@ -122,6 +122,13 @@ Additional field config keys include label, placeholder, colSpan, required, clas
 A schema can add or remove keys, return a scalar, or transform asynchronously. The editable state keeps its original shape after submission. An invalid parse calls the error path. Use a real submit test to verify the parsed result.`,
   },
   {
+    key: "react-query",
+    title: "Edit a TanStack Query record",
+    content: `In the local workspace, import QueryForm from el-form-react-query and render it inside a TanStack Query v5 QueryClientProvider. Supply query options, schema, toValues and save. toValues maps the server record to schema input. The save callback receives parsed output and returns the complete saved record.
+Render a native form with the provided handleSubmit and form.register. The query key identifies the record being edited. Refreshes preserve dirty fields by default. Display a save failure from mutation.error and allow the user to retry.
+Test a failing parse, a successful parsed save, and a refetch during editing. See the runnable reservation example in docs/docs/guides/react-query.md. This package is available on the local roadmap branch.`,
+  },
+  {
     key: "agent-workflow",
     title: "Using El Form with AI agents",
     content: `1. Discover the installed server with tools/list. Read this workflow or request the prompt el_form_build_and_verify with a task.

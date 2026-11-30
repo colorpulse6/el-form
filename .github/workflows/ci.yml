@@ -54,6 +54,13 @@ jobs:
       - name: Test el-form-mcp (vitest)
         run: pnpm --filter el-form-mcp test
 
+      - name: Test React Query integration
+        run: pnpm --filter el-form-react-query test
+
+      - name: Check installed React Query packages on React 18 and 19
+        if: matrix.zod == '^3.22.0'
+        run: pnpm test:query-consumer --skip-build
+
       - name: Check installed packages with Zod 3 and 4
         if: matrix.zod == '^3.22.0'
         run: pnpm test:consumer --skip-build
@@ -68,3 +75,4 @@ jobs:
           pnpm --filter el-form-docs type-check
           pnpm --filter el-form-docs exec playwright install --with-deps chromium --only-shell
           pnpm --filter el-form-docs test:playground
+          pnpm --filter el-form-docs test:query-guide

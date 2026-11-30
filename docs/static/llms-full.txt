@@ -11,6 +11,10 @@ This document is self-contained: an agent can read it and use El Form correctly
 without fetching anything else.
 
 --------------------------------------------------------------------------------
+## Editing TanStack Query records (local development package)
+
+The optional `el-form-react-query` workspace package exports `QueryForm`. Render it inside a TanStack Query v5 `QueryClientProvider`. Pass `query` (queryKey and a queryFn that fetches the full record), `schema`, `toValues(record)` and `save(parsedOutput)`. Return the saved full record from save. Render the registered inputs inside a native form with the render prop's handleSubmit. Show mutation.error to support retry. The local guide at /docs/guides/react-query includes a working reservation editor.
+
 ## Installation
 
 ```bash

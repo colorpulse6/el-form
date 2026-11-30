@@ -68,7 +68,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
   }
 ): UseFormReturn<T, Output> {
   const {
-    defaultValues = {},
+    defaultValues: configuredDefaults = {},
     validators = {},
     fieldValidators = {},
     fileValidators = {},
@@ -81,6 +81,17 @@ export function useForm<T extends Record<string, any>, Output = T>(
     values: externalValues,
     keepDirtyValues = false,
   } = options;
+
+  // A server acknowledgement can replace the defaults without resetting the
+  // history of the submission that produced it. A subsequent change to the
+  // caller's own defaults takes precedence.
+  const acceptedDefaults = useRef<{ source: Partial<T>; values: Partial<T> }>();
+  if (acceptedDefaults.current && !deepEqual(acceptedDefaults.current.source, configuredDefaults)) {
+    acceptedDefaults.current = undefined;
+  }
+  const defaultValues = acceptedDefaults.current?.values ?? configuredDefaults;
+  const configuredDefaultsRef = useRef(configuredDefaults);
+  configuredDefaultsRef.current = configuredDefaults;
 
   // Core refs and state
   const validationEngine = useRef(new ValidationEngine());
@@ -190,19 +201,15 @@ export function useForm<T extends Record<string, any>, Output = T>(
     outputSchema,
   });
 
-  const fieldOperations = createFieldOperationsManager<T>({
+  const stateOptions = {
     formState,
     setFormState,
     dirtyManager,
-    defaultValues,
-  });
-
-  const formStateManager = createFormStateManager<T>({
-    formState,
-    setFormState,
-    dirtyManager,
-    defaultValues,
-  });
+    // Event handlers can accept a record and edit it in one React batch.
+    get defaultValues() { return acceptedDefaults.current?.values ?? configuredDefaultsRef.current; },
+  };
+  const fieldOperations = createFieldOperationsManager<T>(stateOptions);
+  const formStateManager = createFormStateManager<T>(stateOptions);
 
   const submitOperations = createSubmitOperationsManager<T, Output>({
     formState,
@@ -221,12 +228,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
     runValidating,
   });
 
-  const formHistory = createFormHistoryManager<T>({
-    formState,
-    setFormState,
-    dirtyManager,
-    defaultValues,
-  });
+  const formHistory = createFormHistoryManager<T>(stateOptions);
 
   const focusManager = createFocusManager<T>({
     fieldRefs,
@@ -291,7 +293,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
         }
 
         // Use extracted utility for dirty state
-        dirtyManager.updateFieldDirtyState(name, value, defaultValues);
+        dirtyManager.updateFieldDirtyState(name, value, stateOptions.defaultValues);
 
         // Calculate new values first
         const newValues = name.includes(".")
@@ -385,7 +387,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
           if (e.target.type === "file") return;
 
           // Use extracted utility for dirty state
-          dirtyManager.updateFieldDirtyState(name, value, defaultValues);
+          dirtyManager.updateFieldDirtyState(name, value, stateOptions.defaultValues);
 
           setFormState((prev) => {
             const newValues = name.includes(".")
@@ -636,10 +638,35 @@ export function useForm<T extends Record<string, any>, Output = T>(
     [formStateManager]
   );
 
+  const acceptValues = useCallback<UseFormReturn<T, Output>["acceptValues"]>(
+    (values, keepPaths = []) => {
+      acceptedDefaults.current = { source: configuredDefaultsRef.current, values };
+      setFormState(prev => {
+        let merged = values;
+        const dirty = new Set<string>();
+        for (const path of keepPaths) {
+          const draft = getNestedValue(prev.values, path);
+          if (!deepEqual(draft, getNestedValue(values, path))) {
+            merged = setNestedValue(merged, path, draft);
+            dirty.add(path);
+          }
+        }
+        dirtyFieldsRef.current = dirty;
+        return {
+          ...prev,
+          values: merged,
+          isDirty: dirty.size > 0,
+          dirtyFields: Object.fromEntries(Array.from(dirty, path => [path, true])),
+        };
+      });
+    },
+    []
+  );
+
   // Reset form - simplified with dirty manager
   const reset = useCallback(
     (options?: ResetOptions<T>) => {
-      const newValues = options?.values ?? defaultValues;
+      const newValues = options?.values ?? stateOptions.defaultValues;
 
       if (!options?.keepDirty) {
         dirtyManager.clearDirtyState();
@@ -674,6 +701,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
     handleSubmit: submitOperations.handleSubmit,
     formState,
     reset,
+    acceptValues,
     setValue: formStateManager.setValue,
     updateValue: formStateManager.updateValue,
     setValues: formStateManager.setValues,

@@ -1,5 +1,5 @@
 import { expectAssignable, expectNotAssignable, expectError, expectType } from "tsd";
-import type { ComponentProps } from "react";
+import type { ComponentProps, FormEvent } from "react";
 import { z } from "zod";
 import {
   FormProvider,
@@ -334,9 +334,10 @@ import {
     },
   });
 
-  form.handleSubmit((data) => {
+  const handleSubmit = form.handleSubmit((data) => {
     expectType<LegacyValues>(data);
   });
+  expectType<(event: FormEvent) => Promise<void>>(handleSubmit);
   form.submitAsync().then((result) => {
     if (result.success) expectType<LegacyValues>(result.data);
   });
@@ -365,4 +366,11 @@ import {
       defaultValues: { raw: "7" },
     })
   );
+}
+
+{
+  const form = useForm({ defaultValues: { profile: { name: "Ada" } } });
+  form.acceptValues({ profile: { name: "Ada" } }, ["profile.name"]);
+  expectError(form.acceptValues({}, ["profile.surname"]));
+  expectError(form.acceptValues({ profile: { name: 3 } }));
 }

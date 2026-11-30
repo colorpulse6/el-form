@@ -724,6 +724,16 @@ const handleSubmit = async (data) => {
 reset({ keepErrors: true }); // Reset values but keep errors
 ```
 
+##### acceptValues
+
+Use `form.acceptValues(saved, keepPaths?)` after a server acknowledges a save. Pass the complete editable record returned by the server. The form uses it as the baseline for future edits and for `reset()`. The optional typed paths keep newer values entered while the request was pending. Only a retained value that differs from the server value remains dirty. The method preserves the current submission count, validation result and touched state.
+
+```tsx
+form.acceptValues({ name: "Elena", address: { city: "Madrid" } }, ["address.city"]);
+```
+
+The [TanStack Query integration](../guides/react-query.md) identifies the fields edited during the save automatically.
+
 ##### resetValues
 
 **Type:** `(values?: Partial<T>) => void`

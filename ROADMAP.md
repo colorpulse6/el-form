@@ -110,9 +110,10 @@ Detail lives in the linked docs.
       local schema-transform and MCP field-generator examples alongside the five editable
       Sandpack starters. The same local examples appear in the [useForm](docs/docs/guides/use-form.md)
       and [agent](docs/docs/guides/ai-agents.md) guides.
-- [ ] **React Query integration** — first-class data-fetching/mutation story. Old
-      `react-query-support` branch (PR #10, **closed**) is stale; restart fresh. (Moved from
-      *parked* to active candidate.)
+- [x] **React Query integration**, December 1 local branch. The optional
+      `el-form-react-query` package loads a cached record, preserves drafts during
+      refetches, submits parsed output and accepts the server’s canonical response.
+      See the [reservation editor](docs/docs/guides/react-query.md).
 
 **From the competitor pain-point audit**
 ([`audits/2026-06-09-competitor-pain-points.md`](docs/superpowers/audits/2026-06-09-competitor-pain-points.md)):
@@ -128,9 +129,9 @@ Detail lives in the linked docs.
       el-form 1/20 vs Formik 20/20; matches RHF controlled). Scope marketing claim to "vs Formik".
 - [ ] **F — Follow-up research** on a11y, async races, field-array correctness, cross-field
       validation (zero verified claims last pass).
-- [~] **P2 — `formState` completeness** — ✅ **trio shipped** (PR #82, `@3.15.0`):
-      `isSubmitted`/`isSubmitSuccessful`/`submitCount`. **P2b remaining:** `isValidating`
-      (~8 async sites) + reactive `dirtyFields` (~14 `isDirty` sites) — each a fresh slice.
+- [x] **P2 — Form state**. PR #82 added submission state and counts.
+      PR #92 (`2bcd9ad`) added `isValidating` and reactive `dirtyFields`.
+      The hooks suite covers both, including clearing dirty fields on an external refresh.
 - [x] **P8 — Distinct input/output types** implemented on the December 1 local roadmap branch.
       `useForm` and `AutoForm` retain schema input while editing and submit parsed Zod output.
       See the [input and output example](docs/docs/api/use-form.md#schema).
@@ -160,9 +161,8 @@ Detail lives in the linked docs.
 - Other frameworks (Vue / Svelte / Angular / React Native).
 - Analytics, devtools, rich-text/code editors, i18n, multi-step wizard components.
 
-> **React Query integration** moved from *parked* to an active **roadmap candidate**
-> (see Planned / under consideration) — to be (re)started fresh; the old
-> `react-query-support` branch (PR #10) is closed and stale.
+> The current React Query integration was built from main on the December 1
+> worktree. PR #10 remains historical.
 
 ## Known issues (open as of 2026-06-09)
 

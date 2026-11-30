@@ -123,14 +123,18 @@ export interface UseFormReturn<T extends Record<string, any>, Output = T> {
   register<Name extends Path<T>>(
     name: Name
   ): RegisterReturn<PathValue<T, Name>>;
+  /** The event handler resolves after validation and the submit callback finish. */
   handleSubmit: (
     onValid: (data: Output) => void,
     onError?: (errors: FormErrors<T>) => void
-  ) => (e: React.FormEvent) => void;
+  ) => (e: React.FormEvent) => Promise<void>;
   formState: FormState<T>;
 
   // Basic form control
   reset: (options?: ResetOptions<T>) => void;
+  /** Accept a saved record as the new default, optionally keeping newer edits at
+   * these paths. Existing submit and validation state stays available. */
+  acceptValues: (values: Partial<T>, keepPaths?: readonly Path<T>[]) => void;
   setValue: <Name extends Path<T>>(
     path: Name,
     value: PathValue<T, Name>

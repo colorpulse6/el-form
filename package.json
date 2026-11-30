@@ -12,7 +12,7 @@
     "test-app": "pnpm --filter el-form-testing-app dev",
     "docs:dev": "pnpm --filter el-form-docs dev",
     "build": "pnpm -r run build",
-    "build:packages": "pnpm --filter el-form-core run build && pnpm --filter el-form-react-hooks run build && pnpm --filter el-form-react-components run build && pnpm --filter el-form-react run build",
+    "build:packages": "pnpm --filter el-form-core run build && pnpm --filter el-form-react-hooks run build && pnpm --filter el-form-react-components run build && pnpm --filter el-form-react run build && pnpm --filter el-form-react-query run build",
     "preview": "vite preview",
     "test": "pnpm -r run test",
     "lint": "pnpm -r run lint",
@@ -29,7 +29,8 @@
     "release": "pnpm release:prepare && changeset publish",
     "release:version": "pnpm changeset:version && git add . && git commit -m 'chore: version packages'",
     "release:full": "pnpm release:version && pnpm release && git push origin main",
-    "release:interactive": "./scripts/release.sh"
+    "release:interactive": "./scripts/release.sh",
+    "test:query-consumer": "node scripts/test-query-consumer.mjs"
   },
   "dependencies": {
     "el-form-core": "workspace:^",

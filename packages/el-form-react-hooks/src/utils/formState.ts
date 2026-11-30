@@ -30,16 +30,14 @@ export interface FormStateOptions<T extends Record<string, any>> {
 export function createFormStateManager<T extends Record<string, any>>(
   options: FormStateOptions<T>
 ): FormStateManager<T> {
-  const { formState, setFormState, dirtyManager, defaultValues } = options;
+  const { formState, setFormState, dirtyManager } = options;
 
   return {
     setValue: (path: string, value: any) => {
-      dirtyManager.updateFieldDirtyState(path, value, defaultValues);
-      setFormState((prev) => ({
-        ...prev,
-        values: setNestedValue(prev.values, path, value),
-        ...dirtyManager.statePatch(),
-      }));
+      setFormState(prev => {
+        dirtyManager.updateFieldDirtyState(path, value, options.defaultValues);
+        return { ...prev, values: setNestedValue(prev.values, path, value), ...dirtyManager.statePatch() };
+      });
     },
 
     // updateValue - Apply a functional update to a path against the LATEST state.
@@ -50,7 +48,7 @@ export function createFormStateManager<T extends Record<string, any>>(
       setFormState((prev) => {
         const nextVal = updater(getNestedValue(prev.values, path));
         const newValues = setNestedValue(prev.values, path, nextVal);
-        dirtyManager.updateFieldDirtyState(path, nextVal, defaultValues);
+        dirtyManager.updateFieldDirtyState(path, nextVal, options.defaultValues);
         return {
           ...prev,
           values: newValues,
@@ -61,20 +59,17 @@ export function createFormStateManager<T extends Record<string, any>>(
 
     // setValues - Set multiple field values at once
     setValues: (values: Partial<T>) => {
-      Object.entries(values).forEach(([path, value]) => {
-        dirtyManager.updateFieldDirtyState(path, value, defaultValues);
+      setFormState(prev => {
+        for (const [path, value] of Object.entries(values)) {
+          dirtyManager.updateFieldDirtyState(path, value, options.defaultValues);
+        }
+        return { ...prev, values: { ...prev.values, ...values }, ...dirtyManager.statePatch() };
       });
-
-      setFormState((prev) => ({
-        ...prev,
-        values: { ...prev.values, ...values },
-        ...dirtyManager.statePatch(),
-      }));
     },
 
     // resetValues - Reset form with new default values
     resetValues: (values?: Partial<T>) => {
-      const newValues = values ?? defaultValues;
+      const newValues = values ?? options.defaultValues;
 
       // Clear dirty state since we're resetting
       dirtyManager.clearDirtyState();

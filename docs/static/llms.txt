@@ -45,6 +45,7 @@ Key facts:
 - [Performance](https://elform.dev/docs/concepts/performance): Minimizing re-renders.
 
 ## Guides
+- [Editing a TanStack Query record](https://elform.dev/docs/guides/react-query): The optional local integration maps cached records to editable input, sends parsed output to a mutation and reconciles the saved record.
 - [Using El Form with AI agents](https://elform.dev/docs/guides/ai-agents): Generate a form, repair a failing sample, compile and verify its submitted payload.
 - [What a generated form test proves](https://elform.dev/docs/guides/testing-generated-forms): Trace a choice through the schema, typechecker, rendered control and submit callback.
 - [MCP server](https://elform.dev/docs/tools/mcp-server): Discover the installed tools. Development tools include `el_form_scaffold_form`, `el_form_validate_schema`, `el_form_explain_validation_error` and the `el_form_build_and_verify` prompt.
