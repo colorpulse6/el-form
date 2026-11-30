@@ -30,7 +30,9 @@
     "release:version": "pnpm changeset:version && git add . && git commit -m 'chore: version packages'",
     "release:full": "pnpm release:version && pnpm release && git push origin main",
     "release:interactive": "./scripts/release.sh",
-    "test:query-consumer": "node scripts/test-query-consumer.mjs"
+    "test:query-consumer": "node scripts/test-query-consumer.mjs",
+    "test:coverage": "node scripts/test-coverage.mjs",
+    "test:sensitivity": "node scripts/check-regression-sensitivity.mjs"
   },
   "dependencies": {
     "el-form-core": "workspace:^",
@@ -49,6 +51,7 @@
     "@typescript-eslint/eslint-plugin": "^8.33.1",
     "@typescript-eslint/parser": "^8.33.1",
     "@vitejs/plugin-react": "^4.2.1",
+    "@vitest/coverage-v8": "2.1.9",
     "autoprefixer": "^10.4.21",
     "eslint": "^8.56.0",
     "eslint-plugin-react": "^7.37.5",

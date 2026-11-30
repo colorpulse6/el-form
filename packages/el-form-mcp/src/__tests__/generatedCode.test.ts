@@ -21,13 +21,13 @@ afterEach(cleanup);
 
 /** Run the output through the same JSX compiler consumers use, then evaluate it
  * with the workspace's actual public package entry points. */
-function loadGeneratedModule(source: string): Record<string, unknown> {
+function loadGeneratedModule(source: string, target = ts.ScriptTarget.ES2020): Record<string, unknown> {
   const compiled = ts.transpileModule(source, {
     compilerOptions: {
       esModuleInterop: true,
       jsx: ts.JsxEmit.ReactJSX,
       module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
+      target,
     },
     reportDiagnostics: true,
   });
@@ -228,6 +228,21 @@ describe("generated form quality gates", () => {
     // while checking the actual public TypeScript contract of every emitted
     // form, rather than only checking that TSX syntax can transpile.
     expect(Object.keys(generatedConsumerSources)).toHaveLength(96);
+    const choices = Array.from({ length: 100 }, (_, index) => `Choice ${index + 1}`);
+    const atLimit: FieldSpec[] = Array.from({ length: 99 }, (_, index) => ({
+      name: `field${index + 1}`, type: "text",
+    }));
+    atLimit.push({ name: "choice", type: "select", options: choices });
+    const sample = Object.fromEntries(atLimit.map(field => [field.name, field.name === "choice" ? choices[99] : "Filled"]));
+    expect(validateFields(atLimit).ok).toBe(true);
+    expect(validateFields([...atLimit, { name: "oneTooMany" }]).ok).toBe(false);
+    expect(validateFields([{ name: "choice", type: "select", options: [...choices, "One too many"] }]).ok).toBe(false);
+    for (const api of ["autoform", "useform"] as const) {
+      const code = scaffoldForm(atLimit, api);
+      const { schema } = loadGeneratedModule(code) as { schema: { parse(value: unknown): unknown } };
+      expect(schema.parse(sample)).toEqual(sample);
+      generatedConsumerSources[`100-fields-100-choices-${api}.tsx`] = code;
+    }
     checkGeneratedProgram(generatedConsumerSources);
   }, 60_000);
 
@@ -264,6 +279,16 @@ describe("generated form quality gates", () => {
     expect(schema.safeParse({ password: "eightChars" }).success).toBe(true);
     expect(schema.safeParse({ password: "😀😀😀😀" }).success).toBe(false);
     expect(schema.safeParse({ password: "😀😀😀😀😀😀😀😀" }).success).toBe(true);
+  });
+
+  it("keeps Unicode password validation usable when TypeScript downlevels the generated JS", () => {
+    const code = scaffoldForm([{ name: "password", type: "password" }], "autoform");
+    const { schema } = loadGeneratedModule(code, ts.ScriptTarget.ES5) as {
+      schema: { safeParse: (sample: unknown) => { success: boolean } };
+    };
+    expect(schema.safeParse({ password: "eight123" }).success).toBe(true);
+    expect(schema.safeParse({ password: "😀".repeat(4) }).success).toBe(false);
+    expect(schema.safeParse({ password: "😀".repeat(8) }).success).toBe(true);
   });
 
   it("keeps generated Zod and exported JSON Schema decisions aligned for both APIs", () => {

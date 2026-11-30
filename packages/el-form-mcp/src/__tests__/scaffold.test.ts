@@ -137,7 +137,7 @@ describe("scaffoldForm", () => {
     expect(code).toContain('const isCalendarDate = (value: string) => {');
     expect(code).toContain('day.toISOString().slice(0, 10) === value');
     expect(code).toContain('z.string().refine(isCalendarDate, "Enter a valid calendar date")');
-    expect(code).toContain('z.string().refine(value => [...value].length >= 8, "Password must be at least 8 characters").or(z.literal("").transform(() => undefined)).optional()');
+    expect(code).toContain('z.string().refine(value => Array.from(value).length >= 8, "Password must be at least 8 characters").or(z.literal("").transform(() => undefined)).optional()');
     expect(code).toContain('<option value="">Select an option</option>');
     expect(code).toContain('"choice": undefined');
   });

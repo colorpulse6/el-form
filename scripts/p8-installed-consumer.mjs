@@ -4,8 +4,8 @@
  * Compiles a clean consumer against packed public packages. This deliberately
  * avoids workspace path aliases so it catches published declaration failures.
  *
- * It runs three installs sequentially: Zod 3.22.0, 3.25.76, and 4.0.17, with
- * TypeScript 5.2.2. Pass `--offline` when a populated pnpm store is available.
+ * The pinned matrix spans the historic TypeScript floor and a React 19 / Zod 4
+ * consumer. Pass `--offline` when a populated pnpm store is available.
  * The consumer itself never writes a lockfile.
  */
 import { execFileSync } from "node:child_process";
@@ -32,7 +32,13 @@ const packageNames = [
   "el-form-react-components",
   "el-form-react",
 ];
-const zodVersions = ["3.22.0", "3.25.76", "4.0.17"];
+const react18 = {
+  react: "18.3.1", reactTypes: "18.3.23", domTypes: "18.3.7", typescript: "5.2.2",
+};
+const consumers = [
+  ...["3.22.0", "3.25.76", "4.0.17"].map(zod => ({ ...react18, zod })),
+  { react: "19.3.1", reactTypes: "19.3.3", domTypes: "19.3.0", typescript: "5.9.3", zod: "4.6.7" },
+];
 const offline = process.argv.includes("--offline");
 const skipBuild = process.argv.includes("--skip-build");
 
@@ -105,7 +111,7 @@ async function generateConsumerForms() {
   }
 }
 
-function writeConsumer(zodVersion, forms) {
+function writeConsumer(versions, forms) {
   rmSync(consumer, { recursive: true, force: true });
   mkdirSync(consumer, { recursive: true });
   const localPackages = Object.fromEntries(
@@ -121,14 +127,14 @@ function writeConsumer(zodVersion, forms) {
     packageManager: "pnpm@8.15.0",
     dependencies: {
       ...localPackages,
-      react: "18.3.1",
-      "react-dom": "18.3.1",
-      zod: zodVersion,
+      react: versions.react,
+      "react-dom": versions.react,
+      zod: versions.zod,
     },
     devDependencies: {
-      "@types/react": "18.3.23",
-      "@types/react-dom": "18.3.7",
-      typescript: "5.2.2",
+      "@types/react": versions.reactTypes,
+      "@types/react-dom": versions.domTypes,
+      typescript: versions.typescript,
     },
     pnpm: {
       overrides: localPackages,
@@ -275,9 +281,9 @@ console.log("runtime passed");
 try {
   packPackages();
   const forms = await generateConsumerForms();
-  for (const zodVersion of zodVersions) {
-    writeConsumer(zodVersion, forms);
-    process.stdout.write(`\n== Installed consumer: Zod ${zodVersion}, TypeScript 5.2.2 ==\n`);
+  for (const versions of consumers) {
+    writeConsumer(versions, forms);
+    process.stdout.write(`\n== Installed consumer: React ${versions.react}, Zod ${versions.zod}, TypeScript ${versions.typescript} ==\n`);
     run(
       "pnpm",
       [

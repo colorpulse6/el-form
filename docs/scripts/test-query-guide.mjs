@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 import { startDocsPreview } from "./preview-built-docs.mjs";
 
+const name = process.argv[2] ?? "chromium";
+const engine = { chromium, firefox, webkit }[name];
+if (!engine) throw new Error("Choose chromium, firefox or webkit.");
 const preview = await startDocsPreview();
 let browser;
 try {
-  browser = await chromium.launch();
+  browser = await engine.launch();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(7000);
   const errors = [];
@@ -50,7 +53,7 @@ try {
   assert.equal(await alert.filter({ hasText: "Save failed" }).count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   assert.deepEqual(errors, []);
-  console.log("PASS built Query guide: live refetch preserves draft, invalid save blocked, failed save retried, parsed payload and canonical cache verified");
+  console.log("PASS " + name + " built Query guide: live refetch preserves draft, invalid save blocked, failed save retried, parsed payload and canonical cache verified");
 } finally {
   try { await browser?.close(); } finally { await preview.close(); }
 }

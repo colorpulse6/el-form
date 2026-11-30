@@ -44,7 +44,7 @@ function zodForField(field: FieldSpec): string {
     case "select": schema = `z.enum([${field.options!.map(literal).join(", ")}] as const)`; break;
     // JSON Schema minLength counts Unicode code points. Match that portable
     // contract instead of Zod's UTF-16-unit string length.
-    case "password": schema = `z.string().refine(value => [...value].length >= 8, ${literal(`${label} must be at least 8 characters`)})`; break;
+    case "password": schema = `z.string().refine(value => Array.from(value).length >= 8, ${literal(`${label} must be at least 8 characters`)})`; break;
     default: schema = `z.string().min(1, ${literal(`${label} is required`)})`;
   }
   if (field.optional && field.type !== "checkbox") {
