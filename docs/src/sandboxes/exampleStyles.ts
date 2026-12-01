@@ -88,4 +88,18 @@ button[type="button"]:hover {
   gap: 10px;
   align-items: center;
 }
+@media (max-width: 600px) {
+  body {
+    padding: 16px;
+  }
+  form {
+    padding: 20px;
+  }
+  .row {
+    flex-wrap: wrap;
+  }
+  .row input {
+    min-width: 0;
+  }
+}
 `;

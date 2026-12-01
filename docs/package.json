@@ -15,6 +15,7 @@
     "indexnow": "node scripts/indexnow-submit.mjs",
     "test": "vitest run",
     "type-check": "tsc --noEmit",
+    "test:sandbox-examples": "node scripts/test-sandbox-examples.mjs",
     "test:playground": "node scripts/test-playground.mjs",
     "test:a11y": "node scripts/test-form-accessibility.mjs",
     "test:query-guide": "node scripts/test-query-guide.mjs",

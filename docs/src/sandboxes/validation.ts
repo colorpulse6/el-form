@@ -23,26 +23,26 @@ export default function App() {
     <form onSubmit={handleSubmit((data) => alert(JSON.stringify(data, null, 2)))}>
       <label>
         Email
-        <input {...register("email")} placeholder="you@example.com" />
+        <input aria-invalid={!!formState.errors.email} aria-describedby={formState.errors.email ? "email-error" : undefined} {...register("email")} placeholder="you@example.com" />
       </label>
       {formState.errors.email && (
-        <span className="error">{formState.errors.email}</span>
+        <span id="email-error" className="error" role="alert">{formState.errors.email}</span>
       )}
 
       <label>
         Password
-        <input type="password" {...register("password")} />
+        <input type="password" aria-invalid={!!formState.errors.password} aria-describedby={formState.errors.password ? "password-error" : undefined} {...register("password")} />
       </label>
       {formState.errors.password && (
-        <span className="error">{formState.errors.password}</span>
+        <span id="password-error" className="error" role="alert">{formState.errors.password}</span>
       )}
 
       <label>
         Age
-        <input type="number" {...register("age")} />
+        <input type="number" aria-invalid={!!formState.errors.age} aria-describedby={formState.errors.age ? "age-error" : undefined} {...register("age")} />
       </label>
       {formState.errors.age && (
-        <span className="error">{formState.errors.age}</span>
+        <span id="age-error" className="error" role="alert">{formState.errors.age}</span>
       )}
 
       <button type="submit">Submit</button>
