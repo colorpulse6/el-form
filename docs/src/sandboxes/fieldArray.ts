@@ -43,8 +43,11 @@ function Items() {
       {fields.map((field, index) => (
         <div key={field.id} className="row">
           {/* key is the stable field.id, never the array index */}
-          <input {...register(\`items.\${index}.name\`)} placeholder="Name" />
+          <label htmlFor={\`item-\${field.id}-name\`}>Item {index + 1} name</label>
+          <input id={\`item-\${field.id}-name\`} {...register(\`items.\${index}.name\`)} placeholder="Name" />
+          <label htmlFor={\`item-\${field.id}-quantity\`}>Item {index + 1} quantity</label>
           <input
+            id={\`item-\${field.id}-quantity\`}
             type="number"
             {...register(\`items.\${index}.quantity\`)}
             placeholder="Qty"

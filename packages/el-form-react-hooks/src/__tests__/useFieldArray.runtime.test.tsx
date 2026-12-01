@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import React from "react";
-import { useForm, FormProvider, useFieldArray } from "..";
+import { useForm, FormProvider, useField, useFieldArray } from "..";
+import { z } from "zod";
 
 beforeEach(cleanup);
 
@@ -123,6 +124,60 @@ describe("useFieldArray prop mode + primitives + nested", () => {
     fireEvent.click(screen.getByText("n-add"));
     expect(screen.getByTestId("n").textContent).toBe("js,ts");
   });
+
+  it("reads and submits an explicit nested form inside an unrelated parsed provider", async () => {
+    type AmbientInput = { items: { label: string }[] };
+    type AmbientOutput = { items: { label: string }[] };
+    type ExplicitInput = { items: { sku: string; quantity: string }[] };
+    type ExplicitOutput = { items: { sku: string; quantity: number }[] };
+    const ambientSchema = z.object({
+      items: z.array(z.object({ label: z.string().transform(value => value.toUpperCase()) })),
+    });
+    const explicitSchema = z.object({
+      items: z.array(z.object({ sku: z.string().min(1), quantity: z.string().transform(Number) })),
+    });
+    let ambientSubmission: AmbientOutput | undefined;
+    let explicitSubmission: ExplicitOutput | undefined;
+
+    function ExplicitEditor({ form }: { form: ReturnType<typeof useForm<ExplicitInput, ExplicitOutput>> }) {
+      const { fields, append } = useFieldArray<ExplicitInput, "items">({ name: "items", form });
+      return <>
+        <output data-testid="explicit-rows">{fields.map(field => `${field.sku}:${field.quantity}`).join(",")}</output>
+        <button onClick={() => append({ sku: "second", quantity: "0" })}>explicit-append</button>
+      </>;
+    }
+
+    function App() {
+      const ambient = useForm<AmbientInput, AmbientOutput>({
+        schema: ambientSchema,
+        defaultValues: { items: [{ label: "ambient-row" }] },
+      });
+      const explicit = useForm<ExplicitInput, ExplicitOutput>({
+        schema: explicitSchema,
+        defaultValues: { items: [{ sku: "first", quantity: "3" }] },
+      });
+      return <FormProvider form={ambient}>
+        <ExplicitEditor form={explicit} />
+        <button onClick={() => ambient.setValue("items.0.label" as any, "ambient-updated")}>ambient-update</button>
+        <button onClick={() => void ambient.handleSubmit(data => { ambientSubmission = data; })({ preventDefault() {} } as any)}>ambient-submit</button>
+        <button onClick={() => void explicit.handleSubmit(data => { explicitSubmission = data; })({ preventDefault() {} } as any)}>explicit-submit</button>
+      </FormProvider>;
+    }
+
+    render(<App />);
+    expect(screen.getByTestId("explicit-rows").textContent).toBe("first:3");
+    fireEvent.click(screen.getByText("explicit-append"));
+    expect(screen.getByTestId("explicit-rows").textContent).toBe("first:3,second:0");
+
+    fireEvent.click(screen.getByText("ambient-update"));
+    expect(screen.getByTestId("explicit-rows").textContent).toBe("first:3,second:0");
+    await act(async () => {
+      fireEvent.click(screen.getByText("ambient-submit"));
+      fireEvent.click(screen.getByText("explicit-submit"));
+    });
+    expect(ambientSubmission).toEqual({ items: [{ label: "AMBIENT-UPDATED" }] });
+    expect(explicitSubmission).toEqual({ items: [{ sku: "first", quantity: 3 }, { sku: "second", quantity: 0 }] });
+  });
 });
 
 describe("useFieldArray batched synchronous ops", () => {
@@ -202,5 +257,248 @@ describe("useFieldArray keyName", () => {
     const txt = screen.getByTestId("k2").textContent!;
     // domain id preserved under f.id; generated key under f._key
     expect(txt).toMatch(/^domain-1:field-/);
+  });
+});
+
+describe("useFieldArray parsed-submit metadata", () => {
+  type LineForm = { lines: { item: string; quantity: string }[] };
+  const lineSchema = z.object({
+    lines: z.array(z.object({
+      item: z.string().min(1),
+      quantity: z.string().superRefine((value, context) => {
+        if (!/^\d+$/.test(value)) {
+          context.addIssue({ code: "custom", message: `bad:${value}` });
+        }
+      }).transform(Number),
+    })),
+  });
+
+  it("keeps failed parsed-submit errors and touched state with their rows through move, prepend, insert, and remove", async () => {
+    let form!: ReturnType<typeof useForm<LineForm, z.output<typeof lineSchema>>>;
+
+    function Row({ index }: { index: number }) {
+      const field = useField<LineForm, `lines.${number}.quantity`>(
+        `lines.${index}.quantity`
+      );
+      return <output data-testid={`row-${index}`}>{`${field.value}:${field.error ?? ""}:${field.touched ?? false}`}</output>;
+    }
+
+    function Lines() {
+      const { fields, move, prepend, insert, remove, update } = useFieldArray<LineForm, "lines">({ name: "lines" });
+      return <>
+        {fields.map((_, index) => <Row key={index} index={index} />)}
+        <button onClick={() => move(2, 0)}>meta-move</button>
+        <button onClick={() => prepend({ item: "new", quantity: "1" })}>meta-prepend</button>
+        <button onClick={() => insert(2, { item: "inserted", quantity: "3" })}>meta-insert</button>
+        <button onClick={() => update(0, { item: "last", quantity: "bad-last" })}>meta-same</button>
+        <button onClick={() => remove(1)}>meta-remove</button>
+      </>;
+    }
+
+    function App() {
+      form = useForm({
+        schema: lineSchema,
+        defaultValues: {
+          lines: [
+            { item: "first", quantity: "bad-first" },
+            { item: "middle", quantity: "2" },
+            { item: "last", quantity: "bad-last" },
+          ],
+        },
+      });
+      return <FormProvider form={form}><Lines /></FormProvider>;
+    }
+
+    render(<App />);
+    await act(async () => {
+      await form.handleSubmit(() => {})({ preventDefault() {} } as any);
+    });
+    expect(screen.getByTestId("row-0").textContent).toBe("bad-first:bad:bad-first:true");
+    expect(screen.getByTestId("row-2").textContent).toBe("bad-last:bad:bad-last:true");
+
+    fireEvent.click(screen.getByText("meta-move"));
+    expect(screen.getByTestId("row-0").textContent).toBe("bad-last:bad:bad-last:true");
+    expect(screen.getByTestId("row-1").textContent).toBe("bad-first:bad:bad-first:true");
+
+    fireEvent.click(screen.getByText("meta-same"));
+    expect(screen.getByTestId("row-0").textContent).toBe("bad-last:bad:bad-last:true");
+
+    fireEvent.click(screen.getByText("meta-prepend"));
+    expect(screen.getByTestId("row-1").textContent).toBe("bad-last:bad:bad-last:true");
+    expect(screen.getByTestId("row-2").textContent).toBe("bad-first:bad:bad-first:true");
+
+    fireEvent.click(screen.getByText("meta-insert"));
+    expect(screen.getByTestId("row-1").textContent).toBe("bad-last:bad:bad-last:true");
+    expect(screen.getByTestId("row-3").textContent).toBe("bad-first:bad:bad-first:true");
+
+    fireEvent.click(screen.getByText("meta-remove"));
+    expect(screen.getByTestId("row-2").textContent).toBe("bad-first:bad:bad-first:true");
+    expect(form.formState.errors).toEqual({ "lines.2.quantity": "bad:bad-first" });
+    expect(form.formState.touched).toEqual({ "lines.2.quantity": true });
+  });
+
+  it("keeps metadata ordered in explicit-form mode, including two operations in one event", async () => {
+    let form!: ReturnType<typeof useForm<LineForm, z.output<typeof lineSchema>>>;
+
+    function App() {
+      form = useForm({
+        schema: lineSchema,
+        defaultValues: {
+          lines: [
+            { item: "first", quantity: "bad-first" },
+            { item: "middle", quantity: "2" },
+            { item: "last", quantity: "bad-last" },
+          ],
+        },
+      });
+      const { fields, move, prepend, remove } = useFieldArray<LineForm, "lines">({ name: "lines", form });
+      return <>
+        <output data-testid="prop-values">{fields.map(field => field.quantity).join(",")}</output>
+        <output data-testid="prop-errors">{JSON.stringify(form.formState.errors)}</output>
+        <output data-testid="prop-touched">{JSON.stringify(form.formState.touched)}</output>
+        <button onClick={() => move(2, 0)}>prop-move</button>
+        <button onClick={() => { prepend({ item: "new", quantity: "1" }); remove(2); }}>prop-sequence</button>
+      </>;
+    }
+
+    render(<App />);
+    await act(async () => {
+      await form.handleSubmit(() => {})({ preventDefault() {} } as any);
+    });
+    fireEvent.click(screen.getByText("prop-move"));
+    expect(screen.getByTestId("prop-values").textContent).toBe("bad-last,bad-first,2");
+    expect(JSON.parse(screen.getByTestId("prop-errors").textContent!)).toEqual({
+      "lines.0.quantity": "bad:bad-last",
+      "lines.1.quantity": "bad:bad-first",
+    });
+
+    // The two mutations are batched by React. The removed bad-first row must
+    // not leave metadata behind, while the surviving bad-last row shifts once.
+    fireEvent.click(screen.getByText("prop-sequence"));
+    expect(screen.getByTestId("prop-values").textContent).toBe("1,bad-last,2");
+    expect(JSON.parse(screen.getByTestId("prop-errors").textContent!)).toEqual({
+      "lines.1.quantity": "bad:bad-last",
+    });
+    expect(JSON.parse(screen.getByTestId("prop-touched").textContent!)).toEqual({
+      "lines.1.quantity": true,
+    });
+  });
+});
+
+describe("useFieldArray dirty metadata", () => {
+  type DirtyLines = { lines: { item: string; quantity: string }[] };
+
+  it("cleans both array and registered-child dirty paths when an edited appended row is removed", () => {
+    let form!: ReturnType<typeof useForm<DirtyLines>>;
+    const initial = { lines: [{ item: "notebook", quantity: "1" }] };
+
+    function App() {
+      form = useForm<DirtyLines>({ defaultValues: initial });
+      const { fields, append, remove } = useFieldArray<DirtyLines, "lines">({ name: "lines", form });
+      return <>
+        {fields.map((_, index) => <input key={index} aria-label={`quantity-${index}`} {...form.register(`lines.${index}.quantity`)} />)}
+        <button onClick={() => append({ item: "pens", quantity: "2" })}>dirty-append</button>
+        <button onClick={() => remove(1)}>dirty-remove</button>
+      </>;
+    }
+
+    render(<App />);
+    fireEvent.click(screen.getByText("dirty-append"));
+    fireEvent.change(screen.getByLabelText("quantity-1"), { target: { value: "3" } });
+    expect(form.formState.dirtyFields).toEqual({ lines: true, "lines.1.quantity": true });
+
+    fireEvent.click(screen.getByText("dirty-remove"));
+    expect(form.formState.values).toEqual(initial);
+    expect(form.isDirty()).toBe(false);
+    expect(form.formState.isDirty).toBe(false);
+    expect(form.formState.dirtyFields).toEqual({});
+  });
+
+  it("moves a registered dirty child with its row through a keepDirtyValues cache refresh", () => {
+    let form!: ReturnType<typeof useForm<DirtyLines>>;
+    const cached = {
+      lines: [
+        { item: "notebook", quantity: "1" },
+        { item: "pens", quantity: "2" },
+      ],
+    };
+
+    function App({ values }: { values: DirtyLines }) {
+      form = useForm<DirtyLines>({ defaultValues: cached, values, keepDirtyValues: true });
+      const { fields, move } = useFieldArray<DirtyLines, "lines">({ name: "lines", form });
+      return <>
+        {fields.map((line, index) => <label key={index}>{line.item}
+          <input aria-label={`cache-quantity-${index}`} {...form.register(`lines.${index}.quantity`)} />
+        </label>)}
+        <button onClick={() => move(1, 0)}>dirty-move</button>
+      </>;
+    }
+
+    const { rerender } = render(<App values={cached} />);
+    fireEvent.change(screen.getByLabelText("cache-quantity-1"), { target: { value: "draft" } });
+    fireEvent.click(screen.getByText("dirty-move"));
+    expect(form.formState.dirtyFields).toEqual({ lines: true, "lines.0.quantity": true });
+
+    rerender(<App values={{ lines: [{ item: "notebook", quantity: "10" }, { item: "pens", quantity: "20" }] }} />);
+    expect(form.formState.values.lines).toEqual([
+      { item: "pens", quantity: "draft" },
+      { item: "notebook", quantity: "1" },
+    ]);
+    expect(form.formState.dirtyFields).toEqual({ lines: true, "lines.0.quantity": true });
+  });
+
+  it("keeps a moved dirty child on its row when StrictMode replays the state updater", () => {
+    let form!: ReturnType<typeof useForm<DirtyLines>>;
+
+    function App() {
+      form = useForm<DirtyLines>({
+        defaultValues: {
+          lines: [
+            { item: "notebook", quantity: "1" },
+            { item: "pens", quantity: "2" },
+          ],
+        },
+      });
+      const { fields, move } = useFieldArray<DirtyLines, "lines">({ name: "lines", form });
+      return <>
+        {fields.map((line, index) => <label key={line.item}>{line.item}
+          <input aria-label={`strict-quantity-${index}`} {...form.register(`lines.${index}.quantity`)} />
+        </label>)}
+        <button onClick={() => move(1, 0)}>strict-move</button>
+      </>;
+    }
+
+    render(<React.StrictMode><App /></React.StrictMode>);
+    fireEvent.change(screen.getByLabelText("strict-quantity-1"), { target: { value: "draft" } });
+    fireEvent.click(screen.getByText("strict-move"));
+    expect(form.formState.dirtyFields).toEqual({ lines: true, "lines.0.quantity": true });
+  });
+
+  it("composes dirty-path remaps across two array operations in one StrictMode event", () => {
+    let form!: ReturnType<typeof useForm<DirtyLines>>;
+
+    function App() {
+      form = useForm<DirtyLines>({
+        defaultValues: {
+          lines: [
+            { item: "notebook", quantity: "1" },
+            { item: "pens", quantity: "2" },
+          ],
+        },
+      });
+      const { fields, prepend, move } = useFieldArray<DirtyLines, "lines">({ name: "lines", form });
+      return <>
+        {fields.map((line, index) => <label key={line.item}>{line.item}
+          <input aria-label={`batch-quantity-${index}`} {...form.register(`lines.${index}.quantity`)} />
+        </label>)}
+        <button onClick={() => { prepend({ item: "new", quantity: "0" }); move(2, 0); }}>strict-batch</button>
+      </>;
+    }
+
+    render(<React.StrictMode><App /></React.StrictMode>);
+    fireEvent.change(screen.getByLabelText("batch-quantity-1"), { target: { value: "draft" } });
+    fireEvent.click(screen.getByText("strict-batch"));
+    expect(form.formState.values.lines?.map(line => line.item)).toEqual(["pens", "new", "notebook"]);
+    expect(form.formState.dirtyFields).toEqual({ lines: true, "lines.0.quantity": true });
   });
 });

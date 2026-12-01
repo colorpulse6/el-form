@@ -9,12 +9,14 @@ export type Allowed<T extends Record<string, any>, P extends Path<T>> = Extract<
   DiscriminatorPrimitive
 >;
 
-// Narrow a union T by picking branches whose PathValue at P matches V
+// Narrow a union T by picking branches that can contain V at P. The direction
+// matters for non-union objects: "us" is assignable to "us" | "es", while
+// the full field union is not assignable to either individual case value.
 export type CaseOf<
   T extends Record<string, any>,
   P extends Path<T>,
   V
-> = T extends any ? (PathValue<T, P> extends V ? T : never) : never;
+> = T extends any ? (V extends PathValue<T, P> ? T : never) : never;
 
 // --- Tuple helpers for compile-time duplicate detection ---
 export type TupleToUnion<T extends readonly any[]> = T[number];

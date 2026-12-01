@@ -48,12 +48,13 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "test": "pnpm -w -r build && tsd --files tsd.test-d.ts && vitest --environment jsdom --run",
-    "test:types": "tsd --files tsd.test-d.ts",
+    "test": "pnpm --filter el-form-react-hooks... run build && pnpm run test:types && vitest --environment jsdom --run",
+    "test:types": "tsd --files \"*.test-d.ts\"",
     "lint": "eslint \"src/**/*.{ts,tsx}\""
   },
   "dependencies": {
-    "el-form-core": "workspace:^"
+    "el-form-core": "workspace:^",
+    "use-sync-external-store": "1.5.0"
   },
   "peerDependencies": {
     "react": ">=16.8.0"
@@ -61,10 +62,13 @@
   "devDependencies": {
     "@testing-library/react": "^14.1.2",
     "@types/react": "^18.0.0",
+    "@types/use-sync-external-store": "1.5.0",
     "jsdom": "^24.0.0",
     "tsd": "^0.31.0",
     "tsup": "^8.0.0",
     "typescript": "^5.8.3",
-    "vitest": "^2.0.0"
+    "valibot": "1.5.0",
+    "vitest": "^2.0.0",
+    "yup": "1.7.1"
   }
 }

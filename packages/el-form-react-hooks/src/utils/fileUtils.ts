@@ -6,6 +6,15 @@ export {
   type FileValidationOptions,
 } from "el-form-core";
 
+// File inputs can be registered during a server render without browser globals.
+export function isNativeFile(value: unknown): value is File {
+  return typeof File !== "undefined" && value instanceof File;
+}
+
+export function isNativeFileList(value: unknown): value is FileList {
+  return typeof FileList !== "undefined" && value instanceof FileList;
+}
+
 export interface FileInfo {
   name: string;
   size: number;

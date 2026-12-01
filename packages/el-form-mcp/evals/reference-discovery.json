@@ -1,0 +1,74 @@
+[
+  {
+    "question": "What is the smallest setup I need to add this form library to a Vite React app and render my first field?",
+    "topic": "installation"
+  },
+  {
+    "question": "Can I give the library a JSON Schema for a customer record and have it produce the full form automatically?",
+    "topic": "autoform"
+  },
+  {
+    "question": "I need a checkout form with the address fields in two columns and the payment section in a sidebar. Can I build that layout myself?",
+    "topic": "useform"
+  },
+  {
+    "question": "How do I prevent submission while an email-availability request is still running, then show that the address is already taken?",
+    "topic": "validation"
+  },
+  {
+    "question": "My validation errors exist in state, but nothing appears below the inputs. Where should error messages be rendered?",
+    "topic": "error-handling"
+  },
+  {
+    "question": "We have three forms that need the same labeled input, error styling, and dark-mode treatment. What is the cleanest way to share that?",
+    "topic": "reusability"
+  },
+  {
+    "question": "How can a user add several emergency contacts, remove one, and drag them into a different order?",
+    "topic": "field-arrays"
+  },
+  {
+    "question": "For a field that can be either a normal text box, a multiline note, or a select based on configuration, how should I choose the control?",
+    "topic": "field-types"
+  },
+  {
+    "question": "My price input is editable text, but the API needs a number and blank values must become null. Where should that conversion happen?",
+    "topic": "schema-transforms"
+  },
+  {
+    "question": "I am editing a product fetched with TanStack Query. How do I initialize the form once without overwriting a user's unsaved changes after a refetch?",
+    "topic": "react-query"
+  },
+  {
+    "question": "Can you help me scaffold a registration form from our TypeScript type, then write tests for invalid and successful submissions?",
+    "topic": "agent-workflow"
+  },
+  {
+    "question": "I added the package, but TypeScript cannot find its form provider. What imports and app-level wrapper are required?",
+    "topic": "installation"
+  },
+  {
+    "question": "Our backend sends a schema with conditional questions. Can the generated UI hide the VAT number field unless the user is a business?",
+    "topic": "autoform"
+  },
+  {
+    "question": "Can I keep the form state and submit handling from the library but use our own Radix dialogs, buttons, and page structure?",
+    "topic": "useform"
+  },
+  {
+    "question": "What is the recommended pattern for validating a password confirmation immediately, while only checking a coupon code after the user stops typing?",
+    "topic": "validation"
+  },
+  {
+    "question": "I want a summary banner at the top listing every invalid field and each input should still announce its own error to screen readers. How do I wire that up?",
+    "topic": "error-handling"
+  },
+  {
+    "question": "How do I make an invoice line-item array where each row has quantity and unit price, with an Add line button at the bottom?",
+    "topic": "field-arrays"
+  },
+  {
+    "question": "Dates, booleans, and currency are all stored as strings while the user edits them. How can I submit proper Date, boolean, and cents values safely?",
+    "topic": "schema-transforms"
+  }
+]

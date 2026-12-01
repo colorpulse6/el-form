@@ -1,17 +1,25 @@
+import type {
+  SubmissionSchema,
+  LegacyValidatorConfig,
+  SubmissionResult,
+} from "./utils/submissionSchema";
 import { ValidatorConfig } from "el-form-core";
 import { FileValidationOptions } from "./utils/fileUtils";
+import type { FormErrors } from "./types/errors";
 import type { Path, PathValue, RegisterReturn } from "./types/path";
 
+export type { FormErrors } from "./types/errors";
+
 // Form Context types
-export interface FormContextValue<T extends Record<string, any>> {
-  form: UseFormReturn<T>;
+export interface FormContextValue<T extends Record<string, any>, Output = T> {
+  form: UseFormReturn<T, Output>;
   formId?: string;
 }
 
 // UseForm types
 export interface FormState<T extends Record<string, any>> {
   values: Partial<T>;
-  errors: Partial<Record<keyof T, string>>;
+  errors: FormErrors<T>;
   touched: Partial<Record<keyof T, boolean>>;
   isSubmitting: boolean;
   isValid: boolean;
@@ -32,16 +40,22 @@ export interface FormState<T extends Record<string, any>> {
 
 export interface FormSnapshot<T extends Record<string, any>> {
   values: Partial<T>;
-  errors: Partial<Record<keyof T, string>>;
+  errors: FormErrors<T>;
   touched: Partial<Record<keyof T, boolean>>;
   timestamp: number;
   isDirty: boolean;
 }
 
-export interface UseFormOptions<T extends Record<string, any>> {
+type SameType<Left, Right> = [Left, Right] extends [Right, Left] ? true : false;
+
+export type UseFormBaseOptions<
+  T extends Record<string, any>,
+  Output,
+  Validators = ValidatorConfig
+> = {
   defaultValues?: Partial<T>;
-  validators?: ValidatorConfig;
-  onSubmit?: (values: T) => void | Promise<void>;
+  validators?: Validators;
+  onSubmit?: (values: Output) => void | Promise<void>;
 
   // Field-level validator configurations
   fieldValidators?: Partial<Record<keyof T, ValidatorConfig>>;
@@ -59,9 +73,6 @@ export interface UseFormOptions<T extends Record<string, any>> {
   // single event. Default (undefined) keeps the pre-submit timing unchanged.
   reValidateMode?: "onChange" | "onBlur" | "onSubmit";
 
-  // Zod schema for discriminated union support and enhanced validation
-  schema?: any;
-
   /** Focus the first invalid field after a failed submit. Default true. */
   shouldFocusError?: boolean;
 
@@ -75,7 +86,20 @@ export interface UseFormOptions<T extends Record<string, any>> {
    *  (dirty) instead of overwriting them; untouched fields still sync. Default
    *  false (overwrite, matching React Hook Form's default). */
   keepDirtyValues?: boolean;
-}
+};
+
+type WithSchema<T extends Record<string, any>, Output> =
+  UseFormBaseOptions<T, Output> & { schema: SubmissionSchema<T, Output> };
+type WithoutSchema<T extends Record<string, any>> =
+  UseFormBaseOptions<T, T, LegacyValidatorConfig<T>> & { schema?: undefined };
+
+/**
+ * Form configuration. When input and output differ, `schema` is required so
+ * the public type cannot describe an unparseable input/output pair.
+ */
+export type UseFormOptions<T extends Record<string, any>, Output = T> =
+  | WithSchema<T, Output>
+  | (SameType<T, Output> extends true ? WithoutSchema<T> : never);
 
 export interface FieldState {
   isDirty: boolean;
@@ -94,19 +118,23 @@ export interface SetFocusOptions {
   shouldSelect?: boolean;
 }
 
-export interface UseFormReturn<T extends Record<string, any>> {
+export interface UseFormReturn<T extends Record<string, any>, Output = T> {
   // Strongly-typed register that only accepts valid paths
   register<Name extends Path<T>>(
     name: Name
   ): RegisterReturn<PathValue<T, Name>>;
+  /** The event handler resolves after validation and the submit callback finish. */
   handleSubmit: (
-    onValid: (data: T) => void,
-    onError?: (errors: Record<keyof T, string>) => void
-  ) => (e: React.FormEvent) => void;
+    onValid: (data: Output) => void,
+    onError?: (errors: FormErrors<T>) => void
+  ) => (e: React.FormEvent) => Promise<void>;
   formState: FormState<T>;
 
   // Basic form control
   reset: (options?: ResetOptions<T>) => void;
+  /** Accept a saved record as the new default, optionally keeping newer edits at
+   * these paths. Existing submit and validation state stays available. */
+  acceptValues: (values: Partial<T>, keepPaths?: readonly Path<T>[]) => void;
   setValue: <Name extends Path<T>>(
     path: Name,
     value: PathValue<T, Name>
@@ -129,7 +157,7 @@ export interface UseFormReturn<T extends Record<string, any>> {
   resetValues: (values?: Partial<T>) => void;
 
   // Field state queries
-  getFieldState: <Name extends keyof T>(name: Name) => FieldState;
+  getFieldState: <Name extends keyof T | Path<T>>(name: Name) => FieldState;
   isDirty: <Name extends keyof T>(name?: Name) => boolean;
   getDirtyFields: () => Partial<Record<keyof T, boolean>>;
   getTouchedFields: () => Partial<Record<keyof T, boolean>>;
@@ -143,17 +171,17 @@ export interface UseFormReturn<T extends Record<string, any>> {
 
   // Bulk operations
   markAllTouched: () => void;
-  markFieldTouched: (name: string) => void;
-  markFieldUntouched: (name: string) => void;
+  markFieldTouched: <Name extends keyof T | Path<T>>(name: Name) => void;
+  markFieldUntouched: <Name extends keyof T | Path<T>>(name: Name) => void;
 
   // Validation control
   trigger: {
     (): Promise<boolean>; // Validate all
-    <Name extends keyof T>(name: Name): Promise<boolean>; // Validate specific field
-    <Names extends keyof T>(names: Names[]): Promise<boolean>; // Validate multiple fields
+    <Name extends keyof T | Path<T>>(name: Name): Promise<boolean>; // Validate specific field
+    <Name extends keyof T | Path<T>>(names: Name[]): Promise<boolean>; // Validate multiple fields
   };
-  clearErrors: (name?: keyof T) => void;
-  setError: <Name extends keyof T>(name: Name, error: string) => void;
+  clearErrors: <Name extends keyof T | Path<T>>(name?: Name) => void;
+  setError: <Name extends keyof T | Path<T>>(name: Name, error: string) => void;
 
   // Focus management
   setFocus: <Name extends keyof T>(
@@ -168,10 +196,7 @@ export interface UseFormReturn<T extends Record<string, any>> {
 
   // Advanced form control methods
   submit: () => Promise<void>;
-  submitAsync: () => Promise<
-    | { success: true; data: T }
-    | { success: false; errors: Partial<Record<keyof T, string>> }
-  >;
+  submitAsync: () => Promise<SubmissionResult<T, Output>>;
   canSubmit: boolean;
 
   // Form History & Persistence
@@ -217,7 +242,7 @@ export interface UseFieldArrayProps<
   Name extends FieldArrayPath<T>
 > {
   name: Name;
-  form?: UseFormReturn<T>;
+  form?: UseFormReturn<T, unknown>;
   /** Property name to attach the generated stable id under. Default "id". Set to a
    *  non-colliding name (e.g. "_key") if your items already have a domain `id`. */
   keyName?: string;
@@ -306,7 +331,7 @@ export interface AutoFormProps<T extends Record<string, any>> {
   layout?: "grid" | "flex";
   columns?: GridColumns;
   onSubmit: (data: T) => void | Promise<void>;
-  onError?: (errors: Record<keyof T, string>) => void;
+  onError?: (errors: FormErrors<T>) => void;
   children?: (formApi: UseFormReturn<T>) => React.ReactNode;
   customErrorComponent?: React.ComponentType<AutoFormErrorProps>;
   componentMap?: ComponentMap;

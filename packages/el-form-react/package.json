@@ -73,11 +73,15 @@
       "import": "./dist/components.mjs",
       "require": "./dist/components.js"
     },
-    "./styles.css": "./src/styles.css"
+    "./styles.css": {
+      "types": "./src/styles.d.ts",
+      "default": "./src/styles.css"
+    }
   },
   "files": [
     "dist",
-    "src/styles.css"
+    "src/styles.css",
+    "src/styles.d.ts"
   ],
   "scripts": {
     "build": "tsup",

@@ -1,11 +1,10 @@
-import * as React from "react";
+import React from "react";
 import { useForm } from "el-form-react-hooks";
 import type { UseFormReturn, Path } from "el-form-react-hooks";
 import type { ValidatorConfig } from "el-form-core";
 import {
   AutoFormProps,
   AutoFormFieldConfig,
-  AutoFormFieldProps,
   AutoFormErrorProps,
   AutoFormClassNames,
   ComponentMap,
@@ -22,7 +21,8 @@ import {
   getObjectShape,
 } from "el-form-core";
 import { FormSwitch, FormCase } from "./Form";
-import { fieldAriaProps } from "./fieldAria";
+import { DefaultField } from "./DefaultField";
+import { FormIdContext, useFormInstanceId } from "./formControlIds";
 import { cx } from "./utils/cx";
 
 // Zod helpers now come from el-form-core (Zod 4 only)
@@ -54,148 +54,6 @@ const DefaultErrorComponent: React.FC<AutoFormErrorProps> = ({
   );
 };
 
-// Default field component
-const DefaultField: React.FC<AutoFormFieldProps> = ({
-  name,
-  label,
-  type = "text",
-  placeholder,
-  value,
-  onChange,
-  onBlur,
-  inputRef,
-  required,
-  error,
-  touched,
-  options,
-  className,
-  inputClassName,
-  labelClassName,
-  errorClassName,
-  classNames,
-}: AutoFormFieldProps) => {
-  const fieldId = `field-${name}`;
-  const aria = fieldAriaProps({ fieldId, error, touched, required });
-
-  if (type === "checkbox") {
-    return (
-      <div className={cx("el-form-checkbox-row", className)}>
-        <input
-          id={fieldId}
-          name={name}
-          type="checkbox"
-          checked={!!value}
-          onChange={onChange}
-          onBlur={onBlur}
-          ref={inputRef}
-          aria-invalid={aria["aria-invalid"]}
-          aria-describedby={aria["aria-describedby"]}
-          aria-required={aria["aria-required"]}
-          className={cx("el-form-checkbox", classNames?.checkbox, inputClassName)}
-        />
-        <label
-          htmlFor={fieldId}
-          className={cx("el-form-label", classNames?.label, labelClassName)}
-        >
-          {label}
-        </label>
-      </div>
-    );
-  }
-
-  const hasError = touched && error;
-  const inputClasses = cx(
-    "el-form-input",
-    classNames?.input,
-    inputClassName,
-    hasError && "el-form-input-error"
-  );
-
-  return (
-    <div className={cx("el-form-field", classNames?.field, className)}>
-      {label && (
-        <label
-          htmlFor={fieldId}
-          className={cx("el-form-label", classNames?.label, labelClassName)}
-        >
-          {label}
-        </label>
-      )}
-
-      {type === "textarea" ? (
-        <textarea
-          id={fieldId}
-          name={name}
-          value={value || ""}
-          onChange={onChange}
-          onBlur={onBlur}
-          ref={inputRef}
-          aria-invalid={aria["aria-invalid"]}
-          aria-describedby={aria["aria-describedby"]}
-          aria-required={aria["aria-required"]}
-          placeholder={placeholder}
-          className={cx(
-            "el-form-textarea",
-            classNames?.textarea,
-            inputClassName
-          )}
-          rows={4}
-        />
-      ) : type === "select" && options ? (
-        <select
-          id={fieldId}
-          name={name}
-          value={value || ""}
-          onChange={onChange}
-          onBlur={onBlur}
-          ref={inputRef}
-          aria-invalid={aria["aria-invalid"]}
-          aria-describedby={aria["aria-describedby"]}
-          aria-required={aria["aria-required"]}
-          className={cx("el-form-select", classNames?.select, inputClassName)}
-        >
-          <option value="">{placeholder || "Select an option"}</option>
-          {options.map((option: { value: string; label: string }) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <input
-          id={fieldId}
-          name={name}
-          type={type}
-          value={value || ""}
-          onChange={onChange}
-          onBlur={onBlur}
-          ref={inputRef}
-          aria-invalid={aria["aria-invalid"]}
-          aria-describedby={aria["aria-describedby"]}
-          aria-required={aria["aria-required"]}
-          placeholder={placeholder}
-          className={inputClasses}
-        />
-      )}
-
-      {hasError && (
-        <div
-          id={aria.errorId}
-          role="alert"
-          className={cx(
-            "el-form-error-message",
-            classNames?.error,
-            errorClassName
-          )}
-        >
-          <span>⚠️</span>
-          <span>{error}</span>
-        </div>
-      )}
-    </div>
-  );
-};
-
 // Array Field Component for handling nested arrays
 interface ArrayFieldProps {
   fieldConfig: AutoFormFieldConfig;
@@ -207,6 +65,7 @@ interface ArrayFieldProps {
   register: any;
   formState: any;
   classNames?: AutoFormClassNames;
+  componentMap?: ComponentMap;
 }
 
 const ArrayField: React.FC<ArrayFieldProps> = ({
@@ -219,6 +78,7 @@ const ArrayField: React.FC<ArrayFieldProps> = ({
   register,
   formState,
   classNames,
+  componentMap,
 }: ArrayFieldProps) => {
   const arrayValue = Array.isArray(value) ? value : [];
 
@@ -264,39 +124,16 @@ const ArrayField: React.FC<ArrayFieldProps> = ({
 
   const renderNestedField = (
     nestedFieldConfig: AutoFormFieldConfig,
-    itemIndex: number,
     itemPath: string
   ) => {
-    // Handle primitive arrays (like array of strings)
-    if (nestedFieldConfig.name === "value") {
-      const fieldValue = arrayValue[itemIndex] || "";
-
-      return (
-        <div key={itemPath} className="el-form-field">
-          <input
-            type={nestedFieldConfig.type || "text"}
-            value={fieldValue}
-            onChange={(e) => {
-              const newValue =
-                nestedFieldConfig.type === "number"
-                  ? e.target.value
-                    ? Number(e.target.value)
-                    : 0
-                  : e.target.value;
-              onValueChange(itemPath, newValue);
-            }}
-            placeholder={nestedFieldConfig.placeholder || "Enter value"}
-            className="el-form-input"
-          />
-        </div>
-      );
-    }
-
-    // Handle object arrays
-    const fieldPath = `${itemPath}.${nestedFieldConfig.name}`;
-    const fieldValue = arrayValue[itemIndex]?.[nestedFieldConfig.name] || "";
+    const fieldPath = nestedFieldConfig.name === "value"
+      ? itemPath
+      : `${itemPath}.${nestedFieldConfig.name}`;
+    const registrationPath = fieldPath.replace(/\[(\d+)\]/g, ".$1");
 
     if (nestedFieldConfig.type === "array") {
+      const fieldProps = register(registrationPath);
+      const fieldValue = "value" in fieldProps ? fieldProps.value : [];
       return (
         <ArrayField
           key={fieldPath}
@@ -309,31 +146,50 @@ const ArrayField: React.FC<ArrayFieldProps> = ({
           register={register}
           formState={formState}
           classNames={classNames}
+          componentMap={componentMap}
         />
       );
     }
 
+    // Use the same registration and renderer selection as top-level fields.
+    // This keeps field-level components, componentMap slots, aria wiring and
+    // validation messages consistent for primitive and object array leaves.
+    const fieldProps = register(registrationPath);
+    const fieldValue =
+      "checked" in fieldProps
+        ? fieldProps.checked
+        : "value" in fieldProps
+        ? fieldProps.value
+        : undefined;
+    const statePath = registrationPath;
+    const error = formState.errors[fieldPath] ?? formState.errors[statePath];
+    const touched = formState.touched[fieldPath] ?? formState.touched[statePath];
+    const FieldComponent =
+      nestedFieldConfig.component ||
+      (nestedFieldConfig.type && componentMap?.[nestedFieldConfig.type]) ||
+      DefaultField;
+
     return (
-      <div key={fieldPath} className="el-form-field">
-        {nestedFieldConfig.label && (
-          <label className="el-form-label">{nestedFieldConfig.label}</label>
-        )}
-        <input
-          type={nestedFieldConfig.type || "text"}
-          value={fieldValue}
-          onChange={(e) => {
-            const newValue =
-              nestedFieldConfig.type === "number"
-                ? e.target.value
-                  ? Number(e.target.value)
-                  : 0
-                : e.target.value;
-            onValueChange(fieldPath, newValue);
-          }}
-          placeholder={nestedFieldConfig.placeholder}
-          className="el-form-input"
-        />
-      </div>
+      <FieldComponent
+        key={fieldPath}
+        name={registrationPath}
+        label={nestedFieldConfig.label || nestedFieldConfig.name}
+        type={nestedFieldConfig.type}
+        placeholder={nestedFieldConfig.placeholder}
+        value={fieldValue}
+        onChange={fieldProps.onChange}
+        onBlur={fieldProps.onBlur}
+        inputRef={fieldProps.ref}
+        required={nestedFieldConfig.required}
+        error={error}
+        touched={touched}
+        options={nestedFieldConfig.options}
+        className={nestedFieldConfig.className}
+        inputClassName={nestedFieldConfig.inputClassName}
+        labelClassName={nestedFieldConfig.labelClassName}
+        errorClassName={nestedFieldConfig.errorClassName}
+        classNames={classNames}
+      />
     );
   };
 
@@ -379,7 +235,7 @@ const ArrayField: React.FC<ArrayFieldProps> = ({
 
               <div className="el-form-object-grid">
                 {fieldConfig.fields?.map((nestedField) =>
-                  renderNestedField(nestedField, index, itemPath)
+                  renderNestedField(nestedField, itemPath)
                 )}
               </div>
             </div>
@@ -401,14 +257,29 @@ const ArrayField: React.FC<ArrayFieldProps> = ({
 
 // Helper to unwrap ZodOptional, ZodNullable, and ZodDefault wrapper types
 function unwrapZodType(schema: z.ZodTypeAny): z.ZodTypeAny {
+  const def = getDef(schema as any);
   const typeName = getTypeName(schema as any);
   if (
     typeName === "ZodOptional" ||
     typeName === "ZodNullable" ||
     typeName === "ZodDefault"
   ) {
-    const def = getDef(schema as any);
     const inner = def?.innerType || def?.type;
+    return inner ? unwrapZodType(inner) : schema;
+  }
+
+  // Effects and pipes wrap the input object that AutoForm needs to render.
+  // Use the input side so a top-level transform can return any output type.
+  if (typeName === "ZodEffects" || def?.schema) {
+    const inner = def?.schema;
+    return inner ? unwrapZodType(inner) : schema;
+  }
+  if (
+    typeName === "ZodPipeline" ||
+    typeName === "ZodPipe" ||
+    def?.type === "pipe"
+  ) {
+    const inner = def?.in;
     return inner ? unwrapZodType(inner) : schema;
   }
   return schema;
@@ -417,11 +288,12 @@ function unwrapZodType(schema: z.ZodTypeAny): z.ZodTypeAny {
 function generateFieldsFromSchema<T extends z.ZodTypeAny>(
   schema: T
 ): AutoFormFieldConfig[] {
-  const rootType = getTypeName(schema as any);
+  const inputSchema = unwrapZodType(schema);
+  const rootType = getTypeName(inputSchema as any);
 
   // Handle discriminated union at root
   if (rootType === "ZodDiscriminatedUnion") {
-    const du = getDiscriminatedUnionInfo(schema as any);
+    const du = getDiscriminatedUnionInfo(inputSchema as any);
     if (!du) return [];
     const { discriminator: discriminatorField, options } = du;
     const fieldConfig: AutoFormFieldConfig = {
@@ -454,9 +326,9 @@ function generateFieldsFromSchema<T extends z.ZodTypeAny>(
     return [fieldConfig];
   }
 
-  if (getTypeName(schema as any) !== "ZodObject") return [];
+  if (rootType !== "ZodObject") return [];
 
-  const shape = getObjectShape(schema as any) as Record<string, z.ZodTypeAny>;
+  const shape = getObjectShape(inputSchema as any) as Record<string, z.ZodTypeAny>;
   const fields: AutoFormFieldConfig[] = [];
   for (const key in shape) {
     if (!Object.prototype.hasOwnProperty.call(shape, key)) continue;
@@ -693,8 +565,12 @@ function mergeFields(
   return mergedFields;
 }
 
-export function AutoForm<T extends Record<string, any>>({
+export function AutoForm<
+  TInput extends Record<string, any>,
+  TOutput = TInput
+>({
   schema,
+  id,
   fields,
   initialValues = {},
   layout = "flex",
@@ -709,12 +585,15 @@ export function AutoForm<T extends Record<string, any>>({
   validators,
   fieldValidators,
   validateOn = "onSubmit",
+  noValidate,
   submitButtonProps,
   resetButtonProps,
-}: AutoFormProps<T>) {
+}: AutoFormProps<TInput, TOutput>) {
+  const instanceId = useFormInstanceId();
   // Special handling for root-level discriminated unions
+  const inputSchema = unwrapZodType(schema as z.ZodTypeAny);
   const isRootDiscriminatedUnion =
-    getTypeName(schema as any) === "ZodDiscriminatedUnion";
+    getTypeName(inputSchema as any) === "ZodDiscriminatedUnion";
 
   // Create validator config for the form
   // If custom validators are provided, use them; otherwise use the schema
@@ -726,10 +605,12 @@ export function AutoForm<T extends Record<string, any>>({
       : {}),
   };
 
-  const formApi = useForm<T>({
+  const formApi = useForm<TInput, TOutput>({
+    schema,
+    onSubmit,
     validators: formValidators,
     fieldValidators: fieldValidators as
-      | Record<keyof T, ValidatorConfig>
+      | Record<keyof TInput, ValidatorConfig>
       | undefined,
     defaultValues: initialValues,
     validateOn,
@@ -746,7 +627,9 @@ export function AutoForm<T extends Record<string, any>>({
   } = formApi;
 
   // Merge auto-generated fields with manual overrides
-  const autoGeneratedFields = generateFieldsFromSchema(schema);
+  const autoGeneratedFields = generateFieldsFromSchema(
+    schema as z.ZodTypeAny
+  );
   const fieldsToRender = fields
     ? mergeFields(autoGeneratedFields, fields)
     : autoGeneratedFields;
@@ -755,7 +638,7 @@ export function AutoForm<T extends Record<string, any>>({
   const ErrorComponent = customErrorComponent || DefaultErrorComponent;
 
   const renderField = (fieldConfig: AutoFormFieldConfig) => {
-    const fieldName = fieldConfig.name as keyof T;
+    const fieldName = fieldConfig.name as keyof TInput;
 
     // Map colSpan to an inline layout style: grid → gridColumn span, flex → flexBasis
     const fieldContainerStyle: React.CSSProperties =
@@ -768,7 +651,7 @@ export function AutoForm<T extends Record<string, any>>({
 
     // Handle array fields
     if (fieldConfig.type === "array") {
-      const fieldProps = register(fieldName as Path<T>);
+      const fieldProps = register(fieldName as Path<TInput>);
       const fieldValue = "value" in fieldProps ? fieldProps.value : [];
       const arrayValue = Array.isArray(fieldValue) ? fieldValue : [];
       return (
@@ -783,6 +666,7 @@ export function AutoForm<T extends Record<string, any>>({
             register={register}
             formState={formState}
             classNames={classNames}
+            componentMap={componentMap}
           />
         </div>
       );
@@ -803,7 +687,7 @@ export function AutoForm<T extends Record<string, any>>({
     }
 
     // Handle regular fields
-    const fieldProps = register(fieldName as Path<T>);
+    const fieldProps = register(fieldName as Path<TInput>);
     const error = formState.errors[fieldName];
     const touched = formState.touched[fieldName];
 
@@ -867,12 +751,10 @@ export function AutoForm<T extends Record<string, any>>({
       data-el-form-theme={theme && theme !== "default" ? theme : undefined}
     >
       <form
+        id={id}
+        noValidate={noValidate}
         className={classNames?.form}
-        onSubmit={handleSubmit(
-          (data) => onSubmit(data),
-          onError ||
-            ((errors) => console.error("Form validation errors:", errors))
-        )}
+        onSubmit={handleSubmit(onSubmit, onError)}
       >
         {/* Error Summary Component */}
         <ErrorComponent
@@ -884,7 +766,7 @@ export function AutoForm<T extends Record<string, any>>({
           {isRootDiscriminatedUnion
             ? // Special handling for root-level discriminated unions
               (() => {
-                const duRoot = getDiscriminatedUnionInfo(schema as any);
+                const duRoot = getDiscriminatedUnionInfo(inputSchema as any);
                 if (!duRoot) {
                   return null;
                 }
@@ -969,19 +851,16 @@ export function AutoForm<T extends Record<string, any>>({
   );
 
   // If children render prop is provided, render it along with the form
-  if (children) {
-    return (
+  const content = children ? (
       <div
         className={cx("el-form-container", classNames?.container)}
         data-el-form-theme={theme && theme !== "default" ? theme : undefined}
       >
         <form
+          id={id}
+          noValidate={noValidate}
           className={classNames?.form}
-          onSubmit={handleSubmit(
-            (data) => onSubmit(data),
-            onError ||
-              ((errors) => console.error("Form validation errors:", errors))
-          )}
+          onSubmit={handleSubmit(onSubmit, onError)}
         >
           {/* Error Summary Component */}
           <ErrorComponent
@@ -996,9 +875,7 @@ export function AutoForm<T extends Record<string, any>>({
           </div>
         </form>
       </div>
-    );
-  }
+  ) : defaultForm;
 
-  // Default rendering without render prop
-  return defaultForm;
+  return <FormIdContext.Provider value={id ?? instanceId}>{content}</FormIdContext.Provider>;
 }

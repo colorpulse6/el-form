@@ -41,17 +41,21 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.js"
     },
-    "./styles.css": "./dist/styles.css"
+    "./styles.css": {
+      "types": "./src/styles.d.ts",
+      "default": "./dist/styles.css"
+    }
   },
   "files": [
-    "dist"
+    "dist",
+    "src/styles.d.ts"
   ],
   "scripts": {
     "build": "tsup && pnpm run build:css",
     "build:css": "pnpm exec lightningcss --minify src/styles.css -o dist/styles.css",
     "dev": "tsup --watch",
     "dev:css": "pnpm exec lightningcss src/styles.css -o dist/styles.css",
-    "test": "pnpm -w -r build && vitest --environment jsdom --run",
+    "test": "pnpm --filter el-form-react-components... run build && vitest --environment jsdom --run",
     "lint": "eslint \"src/**/*.{ts,tsx}\""
   },
   "dependencies": {

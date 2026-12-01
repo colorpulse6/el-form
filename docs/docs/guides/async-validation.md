@@ -147,6 +147,12 @@ passed to `onSubmit` until every async check passes. Change/blur async validatio
 is **non-blocking** — the sync error (if any) appears instantly and the async
 result updates the UI when it settles.
 
+### Overlapping submissions
+
+When two submissions overlap, each callback or `submitAsync()` result uses the values from its own attempt. `isSubmitting` stays true while any validation or save for those attempts is pending. The most recently started submission owns the visible errors, error focus and `isSubmitSuccessful`.
+
+Calling `reset()` starts fresh counters and clears the displayed submission state. An earlier call still settles its promise and can run its callback. Its completion leaves the reset form state intact.
+
 ## Form-level async submit validation
 
 Use `validators.onSubmitAsync` for async checks that span multiple fields.

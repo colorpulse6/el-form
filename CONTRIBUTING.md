@@ -122,9 +122,29 @@ el-form-react (re-exports everything)
 # Run all tests
 pnpm test
 
-# Run tests for specific package
+# Run tests for a specific package
 pnpm --filter el-form-core test
+
+# Build and pack the local packages, then compile and run an isolated consumer
+# against the supported Zod majors. Add --offline with a populated pnpm store.
+pnpm test:consumer
 ```
+
+### Checking generated forms and installed packages
+
+Run `pnpm test:consumer` to compile and render both MCP-generated APIs from locally packed packages. Run `pnpm test:mcp-consumer` to exercise the installed executable through stdio. `pnpm test:query-consumer` verifies the optional Query integration on React 18 and 19. All three accept `--skip-build` after a successful workspace build.
+
+`pnpm test:coverage` runs the six library and MCP unit suites with V8 instrumentation, including source files that no test loads. The table reports executed lines, branches, functions and statements. Use `pnpm test:coverage --skip-build --output /tmp/el-form-coverage.json` for file-level counts. The umbrella package tests its built exports, so its source-only figure can be zero even when those tests pass. Type checks, installed-package tests and browser tests provide separate evidence.
+
+After building the workspace, run `pnpm test:sensitivity` to replay four specific regressions in temporary package copies. Each named test must pass on the original, then fail its assertion on the altered behavior. This command leaves working source files untouched.
+
+For an extended local browser check, build the docs and install the project’s Playwright Chromium shell. Run this command from the repository root:
+
+```sh
+node docs/scripts/soak-agent-forms.mjs --cycles 6 --seed 20261201 --report /tmp/el-form-soak.json
+```
+
+The probe keeps the generator, transform and Query forms mounted and varies input on each cycle. Use `--duration-minutes`, `--interval-seconds` and `--remount-every` for long runs. A failure report includes the cycle, seed and page. A local build can be selected with `--build-dir`. External requests are blocked. Choose `--browser chromium|firefox|webkit` and `--viewport desktop|mobile` to exercise another browser or screen size. Install the corresponding Playwright browser first. The final JSON records the browser version and whether its context, process and local preview closed.
 
 ### Writing Tests
 

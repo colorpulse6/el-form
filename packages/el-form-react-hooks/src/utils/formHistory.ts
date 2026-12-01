@@ -86,7 +86,7 @@ function collectDirtyFieldPaths(
 export function createFormHistoryManager<T extends Record<string, any>>(
   options: FormHistoryOptions<T>
 ): FormHistoryManager<T> {
-  const { formState, setFormState, dirtyManager, defaultValues } = options;
+  const { formState, setFormState, dirtyManager } = options;
 
   return {
     // Form History & Persistence methods
@@ -110,7 +110,7 @@ export function createFormHistoryManager<T extends Record<string, any>>(
 
       // Recalculate dirty state based on restored values vs defaults
       Object.entries(values).forEach(([path, value]) => {
-        const defaultValue = getNestedValue(defaultValues, path);
+        const defaultValue = getNestedValue(options.defaultValues, path);
         const dirtyPaths: string[] = [];
 
         collectDirtyFieldPaths(value, defaultValue, path, dirtyPaths);
@@ -118,7 +118,7 @@ export function createFormHistoryManager<T extends Record<string, any>>(
           dirtyManager.updateFieldDirtyState(
             dirtyPath,
             getNestedValue(values, dirtyPath),
-            defaultValues
+            options.defaultValues
           );
         });
       });
@@ -147,7 +147,7 @@ export function createFormHistoryManager<T extends Record<string, any>>(
       // Get all fields that are dirty
       dirtyManager.dirtyFieldsRef.current.forEach((fieldPath) => {
         const currentValue = getNestedValue(formState.values, fieldPath);
-        const defaultValue = getNestedValue(defaultValues, fieldPath);
+        const defaultValue = getNestedValue(options.defaultValues, fieldPath);
 
         if (!deepEqual(currentValue, defaultValue)) {
           const changedValue = cloneFormHistoryValue(currentValue);

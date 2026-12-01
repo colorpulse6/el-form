@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
-import React from "react";
 import { z } from "zod";
 import { useForm, FormProvider } from "el-form-react-hooks";
 import { TextField, AutoForm } from "..";
@@ -29,9 +28,9 @@ describe("FieldComponents a11y", () => {
     fireEvent.change(input, { target: { value: "x" } });
     fireEvent.blur(input);
     const err = await screen.findByRole("alert");
-    expect(err.getAttribute("id")).toBe("email-error");
+    expect(err.id).toBe(input.id + "-error");
     expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(input.getAttribute("aria-describedby")).toBe("email-error");
+    expect(input.getAttribute("aria-describedby")).toBe(err.id);
   });
 });
 
@@ -58,8 +57,8 @@ describe("AutoForm a11y", () => {
     fireEvent.click(screen.getByRole("button", { name: /submit/i }));
 
     const err = await screen.findByRole("alert");
-    expect(err.getAttribute("id")).toBe("field-email-error");
+    expect(err.id).toBeTruthy();
     expect(email.getAttribute("aria-invalid")).toBe("true");
-    expect(email.getAttribute("aria-describedby")).toBe("field-email-error");
+    expect(email.getAttribute("aria-describedby")).toBe(err.id);
   });
 });

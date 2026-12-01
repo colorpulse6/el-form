@@ -46,6 +46,11 @@ const initialState = (
   isSubmitting: false,
   isValid: true,
   isDirty: false,
+  isSubmitted: false,
+  isSubmitSuccessful: false,
+  submitCount: 0,
+  isValidating: false,
+  dirtyFields: {},
   ...overrides,
 });
 
@@ -139,7 +144,7 @@ describe("createErrorManagementManager", () => {
 
   it("trigger for multiple fields merges failures and clears fields that became valid", async () => {
     const validationManager = createValidationManager({
-      validateField: vi.fn(async (name) =>
+      validateField: vi.fn(async (name: keyof TestValues): Promise<{ isValid: boolean; errors: Record<string, string> }> =>
         name === "password"
           ? { isValid: false, errors: { password: "Required" } }
           : { isValid: true, errors: {} }

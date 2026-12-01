@@ -37,9 +37,7 @@ type FileFieldConfig = {
   validatorLabel: string;
 };
 
-type FileInfoOutput = ReturnType<
-  ReturnType<typeof useForm<FileValidatorsLabValues>>["getFileInfo"]
->;
+type FileInfoOutput = ReturnType<ReturnType<typeof useForm>["getFileInfo"]>;
 
 type FieldSummary = {
   fileNames: string[];

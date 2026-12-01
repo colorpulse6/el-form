@@ -1,6 +1,8 @@
+import React from "react";
 import { useFormContext, useField } from "el-form-react-hooks";
 import type { Path } from "el-form-react-hooks";
 import type { BaseFieldProps } from "./types";
+import { useFieldControlId } from "./formControlIds";
 import { fieldAriaProps } from "./fieldAria";
 import { cx } from "./utils/cx";
 
@@ -29,6 +31,7 @@ export function createField<T extends Record<string, any>, K extends keyof T>(
 // Pre-built field components
 export function TextField<T extends Record<string, any>, Name extends Path<T>>({
   name,
+  id,
   label,
   placeholder,
   className = "",
@@ -37,11 +40,12 @@ export function TextField<T extends Record<string, any>, Name extends Path<T>>({
   ...props
 }: BaseFieldProps<T, Name> & {
   type?: "text" | "email" | "password" | "url" | "tel";
-}) {
+}): React.ReactElement {
   const form = useFormContext<T>();
   const { error, touched } = useField<T, Name>(name);
   const registration = form.form.register(name) as Record<string, any>;
-  const aria = fieldAriaProps({ fieldId: String(name), error, touched, required });
+  const fieldId = useFieldControlId(String(name), form.formId, id);
+  const aria = fieldAriaProps({ fieldId, error, touched, required });
 
   const inputClasses = cx(
     "el-form-input",
@@ -52,14 +56,14 @@ export function TextField<T extends Record<string, any>, Name extends Path<T>>({
   return (
     <div className="el-form-field">
       {label && (
-        <label htmlFor={String(name)} className="el-form-label">
+        <label htmlFor={fieldId} className="el-form-label">
           {label}
         </label>
       )}
       <input
         {...registration}
         {...props}
-        id={String(name)}
+        id={fieldId}
         type={type}
         placeholder={placeholder}
         required={required}
@@ -82,6 +86,7 @@ export function TextareaField<
   Name extends Path<T>
 >({
   name,
+  id,
   label,
   placeholder,
   className = "",
@@ -90,11 +95,12 @@ export function TextareaField<
   ...props
 }: BaseFieldProps<T, Name> & {
   rows?: number;
-}) {
+}): React.ReactElement {
   const form = useFormContext<T>();
   const { error, touched } = useField<T, Name>(name);
   const registration = form.form.register(name) as Record<string, any>;
-  const aria = fieldAriaProps({ fieldId: String(name), error, touched, required });
+  const fieldId = useFieldControlId(String(name), form.formId, id);
+  const aria = fieldAriaProps({ fieldId, error, touched, required });
 
   const textareaClasses = cx(
     "el-form-textarea",
@@ -105,14 +111,14 @@ export function TextareaField<
   return (
     <div className="el-form-field">
       {label && (
-        <label htmlFor={String(name)} className="el-form-label">
+        <label htmlFor={fieldId} className="el-form-label">
           {label}
         </label>
       )}
       <textarea
         {...registration}
         {...props}
-        id={String(name)}
+        id={fieldId}
         placeholder={placeholder}
         rows={rows}
         required={required}
@@ -132,6 +138,7 @@ export function TextareaField<
 
 export function SelectField<T extends Record<string, any>, Name extends Path<T>>({
   name,
+  id,
   label,
   placeholder,
   className = "",
@@ -140,11 +147,12 @@ export function SelectField<T extends Record<string, any>, Name extends Path<T>>
   ...props
 }: BaseFieldProps<T, Name> & {
   options: Array<{ value: string; label: string }>;
-}) {
+}): React.ReactElement {
   const form = useFormContext<T>();
   const { error, touched } = useField<T, Name>(name);
   const registration = form.form.register(name) as Record<string, any>;
-  const aria = fieldAriaProps({ fieldId: String(name), error, touched, required });
+  const fieldId = useFieldControlId(String(name), form.formId, id);
+  const aria = fieldAriaProps({ fieldId, error, touched, required });
 
   const selectClasses = cx(
     "el-form-select",
@@ -155,14 +163,14 @@ export function SelectField<T extends Record<string, any>, Name extends Path<T>>
   return (
     <div className="el-form-field">
       {label && (
-        <label htmlFor={String(name)} className="el-form-label">
+        <label htmlFor={fieldId} className="el-form-label">
           {label}
         </label>
       )}
       <select
         {...registration}
         {...props}
-        id={String(name)}
+        id={fieldId}
         required={required}
         aria-invalid={aria["aria-invalid"]}
         aria-describedby={aria["aria-describedby"]}

@@ -1,4 +1,3 @@
-import React from "react";
 
 const CHIPS = ["Zod v3 / v4", "Yup", "Valibot", "Custom function"];
 

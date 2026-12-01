@@ -1,0 +1,50 @@
+[
+  {
+    "query": "How do I install the React packages and their peer dependencies in a new app?",
+    "accepted": ["installation"]
+  },
+  {
+    "query": "Can AutoForm build controls directly from my Zod schema, and how do I pass initial values?",
+    "accepted": ["autoform"]
+  },
+  {
+    "query": "I need a custom checkout layout but still want register, handleSubmit, and form state. Which API should I use?",
+    "accepted": ["useform"]
+  },
+  {
+    "query": "How can I prevent submit until an async username-availability check finishes?",
+    "accepted": ["validation"]
+  },
+  {
+    "query": "My server returns flat field errors after submission. How do I show them and focus the failed field?",
+    "accepted": ["error-handling"]
+  },
+  {
+    "query": "What is the recommended way to share a date picker field between several custom forms?",
+    "accepted": ["reusability", "field-types"]
+  },
+  {
+    "query": "Which field configuration should I use for a select, a checkbox, and an optional telephone number?",
+    "accepted": ["field-types", "autoform"]
+  },
+  {
+    "query": "My editable input is a string but I need the submit handler to receive a parsed number. How is that typed?",
+    "accepted": ["schema-transforms"]
+  },
+  {
+    "query": "How do I edit a TanStack Query record without overwriting a user draft when the query refetches?",
+    "accepted": ["react-query"]
+  },
+  {
+    "query": "What workflow should an AI coding agent follow to generate a form and prove its submit behavior?",
+    "accepted": ["agent-workflow"]
+  },
+  {
+    "query": "Can I validate a JSON Schema sample locally and get a suggestion for each invalid path?",
+    "accepted": ["agent-workflow", "validation"]
+  },
+  {
+    "query": "Why does my required numeric field reject zero, and what is the supported fix?",
+    "accepted": ["faq", "validation", "schema-transforms"]
+  }
+]

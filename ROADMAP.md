@@ -106,12 +106,14 @@ Detail lives in the linked docs.
 
 **User-proposed:**
 
-- [ ] **Sandboxes / interactive playground** — live, embeddable el-form examples (docs +
-      marketing). Old `docs-sandbox` branch (PR #55, **closed**) is stale; start fresh, use
-      only for direction.
-- [ ] **React Query integration** — first-class data-fetching/mutation story. Old
-      `react-query-support` branch (PR #10, **closed**) is stale; restart fresh. (Moved from
-      *parked* to active candidate.)
+- [x] **Sandboxes / interactive playground**, December 1 local branch. The playground embeds
+      local schema-transform, parsed order-line and MCP field-generator examples alongside the five editable
+      Sandpack starters. The same local examples appear in the [useForm](docs/docs/guides/use-form.md)
+      and [agent](docs/docs/guides/ai-agents.md) guides.
+- [x] **React Query integration**, December 1 local branch. The optional
+      `el-form-react-query` package loads a cached record, preserves drafts during
+      refetches, submits parsed output and accepts the server’s canonical response.
+      See the [reservation editor](docs/docs/guides/react-query.md).
 
 **From the competitor pain-point audit**
 ([`audits/2026-06-09-competitor-pain-points.md`](docs/superpowers/audits/2026-06-09-competitor-pain-points.md)):
@@ -127,19 +129,23 @@ Detail lives in the linked docs.
       el-form 1/20 vs Formik 20/20; matches RHF controlled). Scope marketing claim to "vs Formik".
 - [ ] **F — Follow-up research** on a11y, async races, field-array correctness, cross-field
       validation (zero verified claims last pass).
-- [~] **P2 — `formState` completeness** — ✅ **trio shipped** (PR #82, `@3.15.0`):
-      `isSubmitted`/`isSubmitSuccessful`/`submitCount`. **P2b remaining:** `isValidating`
-      (~8 async sites) + reactive `dirtyFields` (~14 `isDirty` sites) — each a fresh slice.
-- [ ] **P8 — Distinct input/output types** from schema transforms (`z.input`/`z.output`; RHF
-      resolvers v5 `useForm<Input,Ctx,Output>`). See parity audit.
+- [x] **P2 — Form state**. PR #82 added submission state and counts.
+      PR #92 (`2bcd9ad`) added `isValidating` and reactive `dirtyFields`.
+      The hooks suite covers both, including clearing dirty fields on an external refresh.
+- [x] **P8 — Distinct input/output types** implemented on the December 1 local roadmap branch.
+      `useForm` and `AutoForm` retain schema input while editing and submit parsed Zod output.
+      See the [input and output example](docs/docs/api/use-form.md#schema).
 
 **From the agent-first positioning**
 ([`strategy/2026-06-09-agent-first-positioning.md`](docs/superpowers/strategy/2026-06-09-agent-first-positioning.md)):
 
-- [ ] **D1 — Agent-first design principle** — fix `Path` perf (= A), expand `el-form-mcp`,
-      ship an "el-form with AI agents" guide.
-- [ ] **D2 — Preset AutoForm styles** — official themes + bring-your-own design API
-      (`componentMap` is the seed).
+- [x] **D1 — Agent-first development** implemented on the December 1 local branch.
+      The MCP generates typed forms, optional runnable tests and a portable input schema. It checks samples, suggests field-level repairs and serves bundled references as Markdown resources.
+      The [agent walkthrough](docs/docs/guides/ai-agents.md) exercises an invalid invitation and a valid submission.
+      The earlier path performance change is tracked under A.
+- [x] **D2 — Preset AutoForm styles**, December 1 local branch. The React package
+      and generator share six theme names. Reuse a typed `AutoFormDesign` for custom
+      renderers and class names, including array items. Try the [theme showcase](docs/docs/guides/styling-and-themes.md).
 - [ ] **D3 — Community form-design marketplace/dashboard** — *separate product, parked.*
       Decompose: preset format → registry → builder UI → community layer.
 
@@ -156,9 +162,8 @@ Detail lives in the linked docs.
 - Other frameworks (Vue / Svelte / Angular / React Native).
 - Analytics, devtools, rich-text/code editors, i18n, multi-step wizard components.
 
-> **React Query integration** moved from *parked* to an active **roadmap candidate**
-> (see Planned / under consideration) — to be (re)started fresh; the old
-> `react-query-support` branch (PR #10) is closed and stale.
+> The current React Query integration was built from main on the December 1
+> worktree. PR #10 remains historical.
 
 ## Known issues (open as of 2026-06-09)
 

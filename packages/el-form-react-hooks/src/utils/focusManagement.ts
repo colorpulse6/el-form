@@ -1,3 +1,4 @@
+import { dottedFieldName } from "./fieldMetadata";
 import { SetFocusOptions } from "../types";
 
 /**
@@ -29,7 +30,8 @@ export function createFocusManager<T extends Record<string, any>>(
   return {
     // Focus management
     setFocus: <Name extends keyof T>(name: Name, options?: SetFocusOptions) => {
-      const element = fieldRefs.current.get(name);
+      const key = typeof name === "string" ? dottedFieldName(name) as keyof T : name;
+      const element = fieldRefs.current.get(key);
       if (element) {
         element.focus();
         if (options?.shouldSelect && "select" in element) {

@@ -1,3 +1,4 @@
+import type { FormErrors } from "el-form-react-hooks";
 import { useForm } from "el-form-react-hooks";
 import { useState } from "react";
 import { z } from "zod";
@@ -55,7 +56,7 @@ export default function ZodFileValidationTest() {
   const [submitResult, setSubmitResult] = useState<any>(null);
 
   const { register, handleSubmit, formState, getFileInfo, clearFiles } =
-    useForm<ApplicationFormData>({
+    useForm<ApplicationFormData, ApplicationFormData>({
       defaultValues: {
         firstName: "",
         lastName: "",
@@ -70,6 +71,7 @@ export default function ZodFileValidationTest() {
         onChange: applicationSchema.partial(), // Partial for progressive validation
         onSubmit: applicationSchema, // Full validation on submit
       },
+      schema: applicationSchema,
 
       // Method 2: Hybrid approach - Zod for basic fields, fileValidators for advanced file rules
       // fieldValidators: {
@@ -114,7 +116,7 @@ export default function ZodFileValidationTest() {
     });
   };
 
-  const onError = (errors: Record<string, string>) => {
+  const onError = (errors: FormErrors<ApplicationFormData>) => {
     console.log("❌ Validation errors:", errors);
   };
 

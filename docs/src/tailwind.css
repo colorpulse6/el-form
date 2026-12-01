@@ -301,13 +301,46 @@ select:focus {
 
 /* Basic button styling */
 .button--primary {
-  background-color: var(--el-primary-600);
-  border-color: var(--el-primary-600);
+  background-color: var(--el-primary-700);
+  border-color: var(--el-primary-700);
+  color: #fff;
 }
 
 .button--primary:hover {
-  background-color: var(--el-primary-700);
-  border-color: var(--el-primary-700);
+  background-color: var(--el-primary-800);
+  border-color: var(--el-primary-800);
+}
+
+/* The shipped form CSS deliberately uses a cascade layer. These docs styles
+   are unlayered, so keep the live showcase's error treatment explicit rather
+   than letting the docs' generic markdown heading rules win. */
+.theme-showcase-form {
+  --el-form-error: #b91c1c;
+  --el-form-error-bg: #fef2f2;
+}
+
+.theme-showcase-form[data-el-form-theme="dark"] {
+  --el-form-error: #f87171;
+  --el-form-error-bg: #3f1d1d;
+}
+
+.theme-showcase-form .el-form-error-summary {
+  background: var(--el-form-error-bg);
+  border-color: var(--el-form-error);
+}
+
+.theme-showcase-form .el-form-error-summary h3,
+.theme-showcase-form .el-form-error-summary li,
+.theme-showcase-form .el-form-error-summary-bullet {
+  color: var(--el-form-error);
+}
+
+.query-form-error {
+  color: #b91c1c;
+}
+
+[data-theme="dark"] .query-form-error {
+  color: #fca5a5;
 }
 
 .button--secondary {

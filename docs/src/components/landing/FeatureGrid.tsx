@@ -1,4 +1,3 @@
-import React from "react";
 import { FEATURE_ICONS } from "./Icons";
 
 const FEATURES = [

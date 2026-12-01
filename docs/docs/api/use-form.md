@@ -15,31 +15,59 @@ The `useForm` hook is the core of El Form, providing comprehensive form state ma
 
 ## Function Signature
 
-```typescript
-function useForm<T extends Record<string, any>>(
-  options: UseFormOptions<T>
-): UseFormReturn<T>;
+With a Zod or Standard Schema v1 schema, the hook can infer the editable input and the parsed output. A form with no schema uses one type for both.
+
+```tsx
+const schema = z.object({
+  seats: z.string().regex(/^[1-9]\d*$/).transform(Number),
+});
+const form = useForm({ schema, defaultValues: { seats: "2" } });
+
+form.setValue("seats", "3"); // input is a string
+form.handleSubmit(({ seats }) => console.log(seats.toFixed(0))); // output is a number
 ```
+
+You can also declare both types with `useForm<z.input<typeof schema>, z.output<typeof schema>>({ schema })`. Existing forms with identical input and output can use `useForm<Values>({ ... })`.
 
 ## Parameters
 
-### UseFormOptions&lt;T&gt;
+### UseFormOptions
 
-```typescript
-interface UseFormOptions<T extends Record<string, any>> {
-  defaultValues?: Partial<T>;
-  validators?: ValidatorConfig;
-  onSubmit?: (values: T) => void | Promise<void>;
-  fieldValidators?: Partial<Record<keyof T, ValidatorConfig>>;
-  fileValidators?: Partial<Record<keyof T, FileValidationOptions>>;
-  mode?: "onChange" | "onBlur" | "onTouched" | "onSubmit" | "all";
-  reValidateMode?: "onChange" | "onBlur" | "onSubmit";
-  validateOn?: "onChange" | "onBlur" | "onSubmit" | "manual";
-  shouldFocusError?: boolean; // default true
-  values?: Partial<T>; // reactive external values (props/server data)
-  keepDirtyValues?: boolean; // keep mid-edit fields when reactive values change
-}
+| Option | Accepts |
+| --- | --- |
+| `schema` | A Zod or Standard Schema v1 schema with object input. Its output can be any type. |
+| `defaultValues`, `values` | Partial input values. |
+| `validators`, `fieldValidators`, `fileValidators` | Form, field and file validation rules. |
+| `onSubmit` | A function receiving the output, optionally returning a promise. |
+| `mode`, `validateOn`, `reValidateMode` | Validation timing, described below. |
+| `shouldFocusError`, `keepDirtyValues` | Focus and synchronization behavior, described below. |
+
+#### schema
+
+The selected schema parses one submission. `handleSubmit(onValid)`, the configured `onSubmit`, and the `data` of a successful `await submitAsync()` receive its output. The fields, `watch()`, snapshots, and other validation rules retain the editable input. A parse failure blocks the callback and exposes errors by input path. Root issues use `errors.form`. Nested issues use a flat key such as `errors["items.0.name"]`. Both are optional strings in the public `FormErrors<T>` type. Async transforms and refinements are awaited.
+
+You may retain `handleSubmit`, `submit`, or `submitAsync` for a keyboard shortcut or external control. When invoked after a later committed render, they use that latest committed form values and schema. Call retained callbacks from event handlers or passive effects when you need the current committed configuration. A submission that has already started keeps the values and schema it captured at its own invocation.
+
+Set `schema` explicitly when you have multiple schemas. For a form configured only with `validators`, El Form selects the first Zod schema in this order: `onSubmit`, `onSubmitAsync`, `onChange`, `onBlur`, `onChangeAsync`, `onBlurAsync`. Other configured rules still gate submission. Choose `mode: "onChange"` or `mode: "onBlur"` for live checks with an explicit schema. Use `trigger("field")` to check one field on demand.
+
+#### Standard Schema parsed output
+
+Yup, Valibot, and other [Standard Schema v1](https://standardschema.dev) implementations can be selected explicitly when their parsed output should reach the submit callback. El Form awaits `~standard.validate`, maps its issue paths to `FormErrors`, and passes its `value` through unchanged.
+
+```tsx
+import * as v from "valibot";
+
+const schema = v.object({
+  seats: v.pipe(v.string(), v.transform(Number)),
+});
+
+const form = useForm({ schema, defaultValues: { seats: "2" } });
+form.handleSubmit(({ seats }) => console.log(seats.toFixed(0))); // number
 ```
+
+Yup and Valibot under `validators` check the editable input. Select them with `schema` to submit their parsed output. AutoForm reads Zod's field metadata to generate controls.
+
+Use dot paths for nested checks: `await form.trigger("payment.amount")`. Arrays use a numeric segment such as `await form.trigger("items.0.name")`.
 
 #### defaultValues
 
@@ -213,7 +241,7 @@ When validation should run:
 
 #### onSubmit
 
-**Type:** `(values: T) => void | Promise<void>`  
+**Type:** `(values: Output) => void | Promise<void>`
 **Optional:** Yes
 
 Default submit handler. Can be overridden by `handleSubmit`.
@@ -400,7 +428,7 @@ const { register } = useForm<ProfileForm>({
 
 ##### handleSubmit
 
-**Type:** `(onValid: (data: T) => void, onError?: (errors: Record<keyof T, string>) => void) => (e: React.FormEvent) => void`
+**Type:** `(onValid: (data: Output) => void, onError?: (errors: FormErrors<T>) => void) => (e: React.FormEvent) => void`
 
 Creates a form submission handler with validation.
 
@@ -716,6 +744,16 @@ const handleSubmit = async (data) => {
 // Reset specific aspects
 reset({ keepErrors: true }); // Reset values but keep errors
 ```
+
+##### acceptValues
+
+Use `form.acceptValues(saved, keepPaths?)` after a server acknowledges a save. Pass the complete editable record returned by the server. The form uses it as the baseline for future edits and for `reset()`. The optional typed paths keep newer values entered while the request was pending. Only a retained value that differs from the server value remains dirty. The method preserves the current submission count, validation result and touched state.
+
+```tsx
+form.acceptValues({ name: "Elena", address: { city: "Madrid" } }, ["address.city"]);
+```
+
+The [TanStack Query integration](../guides/react-query.md) identifies the fields edited during the save automatically.
 
 ##### resetValues
 
@@ -1078,7 +1116,7 @@ const handleSaveAndContinue = async () => {
 
 ##### submitAsync
 
-**Type:** `() => Promise<{ success: true; data: T } | { success: false; errors: Partial<Record<keyof T, string>> }>`
+**Type:** `() => Promise<{ success: true; data: Output } | { success: false; errors: FormErrors<T> }>`
 
 Submit the form and return detailed result information.
 

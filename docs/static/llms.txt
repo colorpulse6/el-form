@@ -5,13 +5,15 @@
 Install everything with `npm install el-form-react`. The library is modular, so you can install only the layer you need.
 
 Key facts:
+- AutoForm presets on the local branch: `default`, `minimal`, `dark`, `card`, `inline`, `dense`. Use a typed `AutoFormDesign` with `theme`, `classNames` and `componentMap` to reuse your own design. See [Styling and themes](https://elform.dev/docs/guides/styling-and-themes).
 - AutoForm: `import { AutoForm } from "el-form-react-components"` — pass a `schema`, get a working form. Import `"el-form-react-components/styles.css"` for zero-config styling.
 - useForm: `import { useForm } from "el-form-react-hooks"` — `register`, `handleSubmit`, `formState`, `watch`, `setError`, `clearErrors` (familiar React Hook Form API). `formState` fields: `values`, `errors` (string per field), `touched`, `isValid`, `isDirty`, `isSubmitting`, `isValidating` (async validation in flight), `isSubmitted`, `isSubmitSuccessful`, `submitCount`, `dirtyFields` (reactive, path-keyed map; reactive twin of `getDirtyFields()`).
 - Validation timing (RHF parity): `mode: "onChange" | "onBlur" | "onTouched" | "onSubmit" | "all"` (`onTouched` = validate on first blur, then every change once touched); opt-in `reValidateMode: "onChange" | "onBlur" | "onSubmit"` pins post-submit re-validation to one event (default `undefined` = unchanged).
 - Reactive hooks (inside `<FormProvider>`): `useWatch` (subscribe to value(s) by path, values only), `useField` (`value + error + touched`), `useFormSelector` (derived slice), `useFieldArray` (dynamic array fields with stable row ids).
 - Reactive external values: `useForm({ values, keepDirtyValues })` re-syncs to props/server data (RHF `values` / Formik `enableReinitialize` equivalent).
+- Parsed submissions: useForm({ schema }) separates editable input from the parsed callback value for Zod and Standard Schema v1 providers such as Yup and Valibot. AutoForm generates fields from Zod metadata.
 - Validation-agnostic: Zod (v3 + v4), Yup, Valibot, custom validators, or no validation. Validation libraries are optional peer installs.
-- TypeScript-first with strong inference. Works with Next.js, Vite, Remix, CRA. React 18+.
+- TypeScript-first with strong inference. The core React packages support React 16.8+. Use React 18+ for the generated useForm component and the optional React Query adapter.
 - MIT licensed. Repo: https://github.com/colorpulse6/el-form
 
 ## Packages
@@ -21,6 +23,9 @@ Key facts:
 - `el-form-core`: framework-agnostic validation engine (build your own bindings).
 
 ## Docs
+- [Schema transform playground](https://elform.dev/playground?example=schema-transforms): Inspect actual editable input and the parsed submission.
+- [Order lines playground](https://elform.dev/playground?example=order-lines): Reorder editable rows, repair a field error and submit parsed quantities and a total.
+- [Form generator playground](https://elform.dev/playground?example=agent-scaffold): Edit field descriptions, copy the generated TSX and inspect its JSON Schema.
 - [Introduction](https://elform.dev/docs/intro): What El Form is and when to use AutoForm vs useForm.
 - [Quick Start](https://elform.dev/docs/quick-start): Build your first form in a few minutes.
 - [Installation](https://elform.dev/docs/installation): Choosing a package, optional validators, styling.
@@ -43,6 +48,10 @@ Key facts:
 - [Performance](https://elform.dev/docs/concepts/performance): Minimizing re-renders.
 
 ## Guides
+- [Editing a TanStack Query record](https://elform.dev/docs/guides/react-query): The optional local integration maps cached records to editable input, sends parsed output to a mutation and reconciles the saved record.
+- [Using El Form with AI agents](https://elform.dev/docs/guides/ai-agents): Generate a form, repair a failing sample, compile and verify its submitted payload.
+- [What a generated form test proves](https://elform.dev/docs/guides/testing-generated-forms): Trace a choice through the schema, typechecker, rendered control and submit callback.
+- [MCP server](https://elform.dev/docs/tools/mcp-server): Discover the installed tools. Development tools include `el_form_scaffold_form`, `el_form_validate_schema`, `el_form_explain_validation_error` and the `el_form_build_and_verify` prompt. Set `includeTest: true` on the scaffold call for a runnable Vitest/Testing Library test and replayable samples. Save `code` as `GeneratedForm.tsx` and `verification.testSource` as `GeneratedForm.test.tsx` together.
 - [useForm Guide](https://elform.dev/docs/guides/use-form): Full control over custom forms.
 - [AutoForm Guide](https://elform.dev/docs/guides/auto-form): Customizing generated forms.
 - [Error Handling](https://elform.dev/docs/guides/error-handling): Field, form, and API errors.

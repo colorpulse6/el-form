@@ -1,4 +1,3 @@
-import React from "react";
 import { ArrowIcon } from "./Icons";
 
 // Static, non-interactive version of the contact card. Used as the SSR /

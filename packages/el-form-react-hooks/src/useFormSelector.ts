@@ -1,6 +1,9 @@
-import { useRef, useSyncExternalStore } from "react";
+import React from "react";
+import { useSyncExternalStore } from "use-sync-external-store/shim";
 import { useSubscriptionContext } from "./SubscriptionContext";
 import type { FormState } from "./types";
+
+const { useRef } = React;
 
 /**
  * Select a slice of the form state and subscribe to changes in that slice.

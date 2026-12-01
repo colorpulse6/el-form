@@ -1,4 +1,3 @@
-import React from "react";
 import { AutoFormCode, UseFormCode } from "./Code";
 
 // The centerpiece: AutoForm (fast path) vs useForm (control path), side by side,

@@ -80,10 +80,11 @@ export default function Home(): React.JSX.Element {
         <meta property="og:title" content={TITLE} />
         <meta property="og:description" content={DESCRIPTION} />
         <meta property="og:url" content="https://elform.dev/" />
-        <meta property="og:image" content="https://elform.dev/img/docusaurus-social-card.jpg" />
+        <meta property="og:image" content="https://elform.dev/img/el-form-social-card.png" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={TITLE} />
         <meta name="twitter:description" content={DESCRIPTION} />
+        <meta name="twitter:image" content="https://elform.dev/img/el-form-social-card.png" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

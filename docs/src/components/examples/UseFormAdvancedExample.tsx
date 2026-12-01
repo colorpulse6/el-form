@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import type { ValidatorContext } from "el-form-core";
 import { useForm } from "el-form-react-hooks";
 import { z } from "zod";
 
@@ -27,7 +28,8 @@ const advancedSchema = z
     path: ["confirmPassword"],
   });
 
-type FormData = z.infer<typeof advancedSchema>;
+type FormInput = z.input<typeof advancedSchema>;
+type FormData = z.output<typeof advancedSchema>;
 
 // Simulate async email check
 const checkEmailExists = async (email: string): Promise<boolean> => {
@@ -51,14 +53,15 @@ export default function UseFormAdvancedExample() {
     resetField,
     getDirtyFields,
     getTouchedFields,
-  } = useForm<FormData>({
+  } = useForm<FormInput, FormData>({
+    schema: advancedSchema,
     validators: {
       onChange: advancedSchema,
       onBlur: advancedSchema,
     },
     fieldValidators: {
       email: {
-        onChangeAsync: async ({ value }: { value: string }) => {
+        onChangeAsync: async ({ value }: ValidatorContext<string>) => {
           if (!value) return undefined;
           const exists = await checkEmailExists(value);
           return exists ? "Email already taken" : undefined;

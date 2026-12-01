@@ -9,6 +9,8 @@ keywords:
   - el form arrays
 ---
 
+import { OrderLinesPlayground } from "@site/src/components/OrderLinesPlayground";
+
 # Array Fields Guide
 
 Array fields handle dynamic lists — line items, multiple emails, a set of
@@ -94,6 +96,31 @@ each `field` is `{ id, value }`.
 > If your items already have their own `id` field, use `field.id` only as the
 > React key — read the domain id from the form value, since the generated key
 > shadows it in `fields`.
+
+## Submit parsed line items
+
+An order editor can keep the text `"02"` while the application receives the number `2`. Pass a schema to `useForm` and use its input type for each row. Give React the stable `field.id` as its key. Build the registered name from the row's current index.
+
+```tsx
+const orderSchema = z.object({
+  lines: z.array(z.object({
+    item: z.string().trim().min(1),
+    quantity: z.string().trim().regex(/^\d{1,3}$/).transform(Number),
+  })).min(1),
+}).transform(({ lines }) => ({
+  lines,
+  totalUnits: lines.reduce((sum, line) => sum + line.quantity, 0),
+}));
+
+type Draft = z.input<typeof orderSchema>;
+type Order = z.output<typeof orderSchema>;
+```
+
+Use a text input with `inputMode="numeric"` to retain leading zeros while editing. A native number input sends a number to El Form. Read `useField<Draft, typeof name>(name)` under the provider to show a parser error beside its input. For example, a rejected first quantity has the error key `lines.0.quantity`. The successful callback receives both the numeric quantities and `totalUnits`.
+
+<OrderLinesPlayground />
+
+To verify the order, enter `003` for one line, add a second line with `00`, and move the second line up. Submit and check that the callback receives quantities `[0, 3]` in that order, with `totalUnits: 3`. The editable inputs still show their original strings. [Open the order lines playground](/playground?example=order-lines)
 
 ## Low-level helpers: `addArrayItem` / `removeArrayItem`
 

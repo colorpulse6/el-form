@@ -48,14 +48,12 @@
   color: var(--form-error) !important;
 }
 
-/* Ensure Tailwind classes work properly in navbar */
-.navbar__item {
-  display: flex !important;
-  align-items: center !important;
-}
-
-/* Fix for HTML items in navbar */
-.navbar__items .navbar__item > * {
-  display: flex !important;
-  align-items: center !important;
+/* The desktop navbar includes custom HTML links. Below this breakpoint
+   Docusaurus moves those links into the navigation drawer. */
+@media (min-width: 997px) {
+  .navbar__items .navbar__item,
+  .navbar__items .navbar__item > * {
+    display: flex;
+    align-items: center;
+  }
 }

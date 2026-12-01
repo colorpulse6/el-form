@@ -42,7 +42,7 @@ El Form is built on five core principles that guide every design decision:
 const zodForm = useForm({ validators: { onChange: zodSchema } });
 const yupForm = useForm({ validators: { onChange: yupSchema } });
 const customForm = useForm({
-  validators: { onChange: (values) => customValidation(values) },
+  validators: { onChange: ({ value }) => customValidation(value) },
 });
 const noValidationForm = useForm({ defaultValues: { name: "" } });
 ```
@@ -65,8 +65,8 @@ const form = useForm({ validators: { onChange: schema } });
 // Mix and match as needed
 <AutoForm
   schema={baseSchema}
-  customComponents={{
-    specialField: CustomComponent,
+  componentMap={{
+    text: CustomComponent,
   }}
 />;
 ```
@@ -112,11 +112,8 @@ form.register("name"); // ❌ TypeScript error - doesn't exist
 <EmailField form={form} />
 <PasswordField form={form} />
 
-// Hybrid - works with both approaches
-function EmailField({ form }: { form?: FormInstance }) {
-  const activeForm = form || useFormContext();
-  // Component works in both contexts
-}
+// Keep context and prop-based fields as separate wrappers.
+// useFormContext() throws outside FormProvider.
 ```
 
 **Why this matters:** Different teams prefer different patterns. El Form supports them all.

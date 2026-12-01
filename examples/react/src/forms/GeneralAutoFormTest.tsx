@@ -1,3 +1,4 @@
+import type { FormErrors } from "el-form-react-hooks";
 import { AutoForm } from "el-form-react-components";
 import { useState } from "react";
 import z from "zod";
@@ -61,7 +62,7 @@ type UserProfile = z.infer<typeof userProfileSchema>;
 
 export function GeneralAutoFormTest() {
   const [submitResult, setSubmitResult] = useState<UserProfile | null>(null);
-  const [submitError, setSubmitError] = useState<Record<string, string> | null>(null);
+  const [submitError, setSubmitError] = useState<FormErrors<UserProfile> | null>(null);
 
   const handleSubmit = (data: UserProfile) => {
     console.log("Form submitted:", data);
@@ -69,7 +70,7 @@ export function GeneralAutoFormTest() {
     setSubmitError(null);
   };
 
-  const handleError = (errors: Record<string, string>) => {
+  const handleError = (errors: FormErrors<UserProfile>) => {
     console.log("Form errors:", errors);
     setSubmitError(errors);
     setSubmitResult(null);

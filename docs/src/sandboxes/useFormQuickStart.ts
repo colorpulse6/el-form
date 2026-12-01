@@ -20,18 +20,18 @@ export default function App() {
     <form onSubmit={handleSubmit((data) => alert(JSON.stringify(data, null, 2)))}>
       <label>
         Email
-        <input {...register("email")} placeholder="you@example.com" />
+        <input aria-invalid={!!formState.errors.email} aria-describedby={formState.errors.email ? "email-error" : undefined} {...register("email")} placeholder="you@example.com" />
       </label>
       {formState.errors.email && (
-        <span className="error">{formState.errors.email}</span>
+        <span id="email-error" className="error" role="alert">{formState.errors.email}</span>
       )}
 
       <label>
         Message
-        <textarea {...register("message")} rows={3} placeholder="Say hello…" />
+        <textarea aria-invalid={!!formState.errors.message} aria-describedby={formState.errors.message ? "message-error" : undefined} {...register("message")} rows={3} placeholder="Say hello…" />
       </label>
       {formState.errors.message && (
-        <span className="error">{formState.errors.message}</span>
+        <span id="message-error" className="error" role="alert">{formState.errors.message}</span>
       )}
 
       <button type="submit">Submit</button>

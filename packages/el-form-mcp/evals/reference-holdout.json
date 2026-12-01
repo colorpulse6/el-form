@@ -1,0 +1,66 @@
+[
+  {
+    "question": "Fresh Vite app: what packages and provider/imports do I need before rendering a form?",
+    "topic": "installation"
+  },
+  {
+    "question": "Can it turn this JSON schema with `email`, `plan`, and `billingAddress` into the entire editable screen?",
+    "topic": "autoform"
+  },
+  {
+    "question": "We need our existing two-column checkout layout, but fields must still register and submit through one form state.",
+    "topic": "useform"
+  },
+  {
+    "question": "Username availability returns a Promise; block submit and show the pending check beside the field.",
+    "topic": "validation"
+  },
+  {
+    "question": "On submit, the API returns `{ path: 'contacts[2].email', message: 'Already invited' }`; how do we show it and focus that input?",
+    "topic": "error-handling"
+  },
+  {
+    "question": "Can the same field wrapper and dark-mode tokens be used by both the admin editor and customer signup?",
+    "topic": "reusability"
+  },
+  {
+    "question": "Add/remove shipping contacts, each with name and phone, and preserve the right values after deleting row 1.",
+    "topic": "field-arrays"
+  },
+  {
+    "question": "For `country`, should this be a searchable combobox with ISO values, while `marketingOptIn` stays a switch?",
+    "topic": "field-types"
+  },
+  {
+    "question": "The user edits `price` as `€1,200.00`, but our endpoint needs integer cents. Where should conversion happen?",
+    "topic": "schema-transforms"
+  },
+  {
+    "question": "Editing customer 184: after save succeeds and the query refetches, how do we avoid resetting unsaved notes mid-edit?",
+    "topic": "react-query"
+  },
+  {
+    "question": "Could the assistant scaffold the onboarding form from our OpenAPI object and then run checks that every required field has a visible label?",
+    "topic": "agent-workflow"
+  },
+  {
+    "question": "Our monorepo already has React 19. Do we only need the form adapter package, or is a root context mandatory?",
+    "topic": "installation"
+  },
+  {
+    "question": "Given this schema, generate sections for Profile, Notifications, and Security, including defaults from the schema.",
+    "topic": "autoform"
+  },
+  {
+    "question": "Server validation puts `invalid VAT number` under `company.taxId`; I need that message under the custom masked VAT control.",
+    "topic": "error-handling"
+  },
+  {
+    "question": "The invoice editor has a line-items array with quantity × unit price; how do we append a blank row without cloning calculated totals?",
+    "topic": "field-arrays"
+  },
+  {
+    "question": "We save a draft as `{ tags: ['a','b'] }`, but the editor uses `{ label, value }[]`; should mapping happen on load, submit, or both?",
+    "topic": "schema-transforms"
+  }
+]

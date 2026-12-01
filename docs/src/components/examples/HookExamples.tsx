@@ -29,10 +29,6 @@ export const UseFormExample: React.FC = () => {
     alert(`✅ Form submitted successfully! Welcome, ${data.firstName}!`);
   };
 
-  const handleFormError = (errors: Record<string, string>) => {
-    console.log("❌ useForm Hook validation failed! Errors:", errors);
-  };
-
   return (
     <div className="max-w-2xl mx-auto">
       <div className="p-4 bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-700 rounded-lg mb-6">
@@ -46,7 +42,9 @@ export const UseFormExample: React.FC = () => {
       </div>
 
       <form
-        onSubmit={handleSubmit(handleFormSubmit, handleFormError)}
+        onSubmit={handleSubmit(handleFormSubmit, (errors) =>
+          console.log("❌ useForm Hook validation failed! Errors:", errors)
+        )}
         className="space-y-4"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -235,10 +233,6 @@ export const SimpleAutoFormExample: React.FC = () => {
     alert(`✅ AutoForm submitted successfully! Welcome, ${data.firstName}!`);
   };
 
-  const handleFormError = (errors: Record<string, string>) => {
-    console.log("❌ AutoForm validation failed! Errors:", errors);
-  };
-
   return (
     <div className="max-w-2xl mx-auto">
       <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg mb-6">
@@ -257,7 +251,9 @@ export const SimpleAutoFormExample: React.FC = () => {
         layout="grid"
         columns={12}
         onSubmit={handleFormSubmit}
-        onError={handleFormError}
+        onError={(errors) =>
+          console.log("❌ AutoForm validation failed! Errors:", errors)
+        }
         initialValues={{
           firstName: "",
           lastName: "",

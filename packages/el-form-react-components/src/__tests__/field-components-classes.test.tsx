@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
-import React from "react";
 import { useForm, FormProvider } from "el-form-react-hooks";
 import { TextField, TextareaField, SelectField } from "..";
 

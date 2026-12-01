@@ -13,11 +13,12 @@ export { useFormSelector } from "./useFormSelector";
 export { useField } from "./useField";
 export { useWatch } from "./useWatch";
 export { useFieldArray } from "./useFieldArray";
-export { shallowEqual } from "./utils";
+export { shallowEqual, deepEqual } from "./utils/equality";
 export type {
   UseFormOptions,
   UseFormReturn,
   FormState,
+  FormErrors,
   FieldState,
   ResetOptions,
   SetFocusOptions,
@@ -31,3 +32,5 @@ export type {
   ArrayElement,
 } from "./types";
 export type { Path, PathValue, RegisterReturn } from "./types/path";
+
+export type { FormSchema, StandardFormSchema } from "./utils/submissionSchema";

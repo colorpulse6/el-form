@@ -15,6 +15,8 @@ import { UseFormExample, UseFormAdvancedExample } from '@site/src/components/exa
 import BrowserOnly from '@docusaurus/BrowserOnly';
 import { Callout } from '@site/src/components/Callout';
 
+import { TransformPlayground } from "@site/src/components/TransformPlayground";
+
 # useForm Guide
 
 The `useForm` hook provides powerful, schema-agnostic form state management. It supports any validation approach: Zod, Yup, Valibot, custom functions, or no validation at all.
@@ -81,33 +83,71 @@ function SignupForm() {
 
 ## Validation Approaches
 
+### Submit a transformed value
+
+A quantity field can keep the exact text a person is editing, then submit a number. Give the schema the input type produced by the field and perform the conversion in the schema.
+
+```tsx
+import { useForm } from "el-form-react";
+import { z } from "zod";
+
+const order = z.object({
+  quantity: z.string().regex(/^[1-9]\d*$/, "Enter a positive whole number").transform(Number),
+});
+
+export function OrderForm({ save }: { save: (data: z.output<typeof order>) => Promise<void> }) {
+  const form = useForm({ schema: order, defaultValues: { quantity: "" } });
+  return (
+    <form onSubmit={form.handleSubmit(save)}>
+      <label>Quantity <input inputMode="numeric" {...form.register("quantity")} /></label>
+      {form.formState.errors.quantity && <p role="alert">{form.formState.errors.quantity}</p>}
+      <button disabled={form.formState.isSubmitting}>Save</button>
+    </form>
+  );
+}
+```
+
+Typing `"12"` leaves `form.watch("quantity")` as text. Saving sends `{ quantity: 12 }`. An empty field shows the schema message and keeps the form open. The same input/output split applies to `AutoForm` and to programmatic submission.
+
+<details>
+  <summary>Try the schema transform</summary>
+  <TransformPlayground />
+</details>
+
+[Open schema transforms in the playground](/playground?example=schema-transforms)
+
 ### Custom Validation Functions
 
 Sometimes you need validation logic that no schema library provides:
 
 ```tsx
-function LoginForm() {
-  const { register, handleSubmit, formState } = useForm({
-    validators: {
-      onChange: ({ values }) => {
-        const errors = {};
+import { useForm, type FormLevelValidator } from "el-form-react-hooks";
 
-        if (!values.email?.includes("@")) {
-          errors.email = "Invalid email";
-        }
+type LoginValues = { email: string; password: string };
 
-        if (!values.password || values.password.length < 6) {
-          errors.password = "Password too short";
-        }
+const validateLogin: FormLevelValidator = ({ value }: { value: Record<string, any> }) => {
+  const login = value as LoginValues;
+  const fields: Record<string, string> = {};
 
-        return Object.keys(errors).length > 0 ? { errors } : { isValid: true };
-      },
-    },
+  if (!login.email?.includes("@")) {
+    fields.email = "Invalid email";
+  }
+
+  if (!login.password || login.password.length < 6) {
+    fields.password = "Password too short";
+  }
+
+  return Object.keys(fields).length > 0 ? { fields } : undefined;
+};
+
+function LoginForm({ onLogin }: { onLogin: (data: LoginValues) => void }) {
+  const { register, handleSubmit, formState } = useForm<LoginValues>({
+    validators: { onSubmit: validateLogin },
     defaultValues: { email: "", password: "" },
   });
 
   return (
-    <form onSubmit={handleSubmit((data) => console.log(data))}>
+    <form onSubmit={handleSubmit(onLogin)}>
       <input {...register("email")} placeholder="Email" />
       {formState.errors.email && <p>{formState.errors.email}</p>}
 
@@ -205,7 +245,7 @@ const form = useForm({
 Registers a field and returns props to spread on your input:
 
 ```tsx
-const { register } = useForm();
+const { register } = useForm<Record<string, string>>({ defaultValues: {} });
 
 // Basic usage
 <input {...register("email")} />
@@ -231,7 +271,7 @@ const { register } = useForm();
 Creates a form submission handler:
 
 ```tsx
-const { handleSubmit } = useForm();
+const { handleSubmit } = useForm<Record<string, string>>({ defaultValues: {} });
 
 const onSubmit = handleSubmit(
   (data) => {
@@ -252,7 +292,7 @@ const onSubmit = handleSubmit(
 Access comprehensive form state information:
 
 ```tsx
-const { formState } = useForm();
+const { formState } = useForm<Record<string, string>>({ defaultValues: {} });
 
 return (
   <div>
@@ -286,7 +326,15 @@ return (
 Programmatically set field values:
 
 ```tsx
-const { setValue, watch } = useForm();
+type ProfileValues = {
+  email: string;
+  role: string;
+  user: { profile: { name: string } };
+};
+
+const { setValue, watch } = useForm<ProfileValues>({
+  defaultValues: { email: "", role: "", user: { profile: { name: "" } } },
+});
 
 // Set a single value
 setValue("email", "user@example.com");
@@ -308,13 +356,17 @@ useEffect(() => {
 Manually manage form errors:
 
 ```tsx
-const { setError, clearErrors, formState } = useForm();
+const [submitError, setSubmitError] = useState<string>();
+const { setError, clearErrors, formState } = useForm({
+  defaultValues: { email: "" },
+});
 
 // Set field-specific errors
 setError("email", "This email is already taken");
 
-// Set general form errors
-setError("general", "Something went wrong. Please try again.");
+// Schema and form-level validators expose root errors as formState.errors.form.
+// Keep an API-level error in component state.
+setSubmitError("Something went wrong. Please try again.");
 
 // Clear specific errors
 clearErrors("email");
@@ -327,13 +379,7 @@ const handleSubmit = async (data) => {
   try {
     await submitToAPI(data);
   } catch (apiError) {
-    if (apiError.fieldErrors) {
-      Object.entries(apiError.fieldErrors).forEach(([field, message]) => {
-        setError(field, message);
-      });
-    } else {
-      setError("general", "Submission failed. Please try again.");
-    }
+    setSubmitError("Submission failed. Please try again.");
   }
 };
 ```
@@ -343,13 +389,14 @@ const handleSubmit = async (data) => {
 Subscribe to form value changes:
 
 ```tsx
-const { watch } = useForm();
+const { watch, formState } = useForm<Record<string, string>>({ defaultValues: {} });
 
 // Watch a single field
 const email = watch("email");
 
 // Watch multiple fields
-const [email, password] = watch(["email", "password"]);
+const credentials = watch(["email", "password"]);
+const { email, password } = credentials;
 
 // watch() is for value paths; read form-level status from formState directly
 // (or use useFormSelector for an isolated subscription).
@@ -392,7 +439,7 @@ Complete FormState interface reference:
 interface FormState<T = any> {
   // Values and validation
   values: Partial<T>; // Current form values
-  errors: Partial<Record<keyof T, string>>; // Validation errors (string per field)
+  errors: FormErrors<T>; // Field, dotted-path, and optional form-level errors
   touched: Partial<Record<keyof T, boolean>>; // Fields user has interacted with
   isValid: boolean; // Overall form validity
 
@@ -527,7 +574,7 @@ const { name, age } = watch(["name", "age"]); // Only these fields
 import { TextField } from "@mui/material";
 
 function MaterialForm() {
-  const { register, formState } = useForm();
+  const { register, formState } = useForm({ defaultValues: { email: "" } });
 
   return (
     <form>
@@ -556,7 +603,7 @@ const {
 } = useForm();
 
 // El Form - almost identical!
-const { register, handleSubmit, formState } = useForm();
+const { register, handleSubmit, formState } = useForm({ defaultValues: { email: "" } });
 // Use formState.errors instead of destructuring
 ```
 

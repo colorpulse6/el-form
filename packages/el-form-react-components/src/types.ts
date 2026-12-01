@@ -1,6 +1,5 @@
-import { z } from "zod";
 import { ValidatorConfig } from "el-form-core";
-import { UseFormReturn } from "el-form-react-hooks";
+import type { FormErrors, FormSchema, UseFormReturn } from "el-form-react-hooks";
 import type { Path } from "el-form-react-hooks";
 
 // Grid layout types
@@ -9,16 +8,19 @@ export type GridColumns = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 // Theme presets selectable via the AutoForm `theme` prop. Maps to the
 // `data-el-form-theme` attribute on the form container; `"default"` (or
 // omitting the prop) renders no attribute.
-export type AutoFormTheme = "default" | "minimal" | "dark";
+export type AutoFormTheme =
+  | "default"
+  | "minimal"
+  | "dark"
+  | "card"
+  | "inline"
+  | "dense";
 
 // Global per-slot class map. Each entry appends to (does not replace) the
 // corresponding base `.el-form-*` class on that element, so users can layer
 // Tailwind utilities or custom CSS on top of the built-in semantic classes.
 // Note: there is intentionally no `errorSummary` slot in v1 — the error
 // summary renders inside the (overridable) `customErrorComponent`.
-// Note: fields rendered inside array items (both primitive-array item inputs
-// and nested object-array field inputs/labels) do not yet receive these
-// per-field slots; only the array-level slots below cover that container.
 export interface AutoFormClassNames {
   container?: string;
   form?: string;
@@ -102,6 +104,8 @@ export interface BaseFieldProps<
   Name extends Path<T> = Path<T>
 > {
   name: Name;
+  /** A stable DOM id for external labels or application selectors. */
+  id?: string;
   label?: string;
   placeholder?: string;
   className?: string;
@@ -121,28 +125,50 @@ export type FieldType =
   | "checkbox"
   | "date"
   | "url"
+  | "tel"
   | "discriminatedUnion";
 
 export type ComponentMap = Partial<
   Record<FieldType, React.ComponentType<AutoFormFieldProps>>
 >;
 
-export interface AutoFormProps<T extends Record<string, any>> {
-  schema: z.ZodType<T, any, any>;
+/**
+ * A portable AutoForm design choice. Spread it into an AutoForm when the same
+ * visual language should be reused without introducing a preset registry.
+ */
+export interface AutoFormDesign {
+  theme?: AutoFormTheme;
+  classNames?: AutoFormClassNames;
+  componentMap?: ComponentMap;
+}
+
+export interface AutoFormProps<
+  TInput extends Record<string, any>,
+  TOutput = TInput
+> {
+  /**
+   * The schema validates the raw field values and supplies the parsed submit
+   * value. For Zod transforms, these can be different types.
+   */
+  schema: FormSchema<TInput, TOutput>;
+  /** Stable HTML form id and prefix for the generated controls. */
+  id?: string;
   fields?: AutoFormFieldConfig[];
-  initialValues?: Partial<T>;
+  initialValues?: Partial<TInput>;
   layout?: "grid" | "flex";
   columns?: GridColumns;
   theme?: AutoFormTheme;
   classNames?: AutoFormClassNames;
-  onSubmit: (data: T) => void | Promise<void>;
-  onError?: (errors: Record<keyof T, string>) => void;
-  children?: (formApi: UseFormReturn<T>) => React.ReactNode;
+  onSubmit: (data: TOutput) => void | Promise<void>;
+  onError?: (errors: FormErrors<TInput>) => void;
+  children?: (formApi: UseFormReturn<TInput, TOutput>) => React.ReactNode;
   customErrorComponent?: React.ComponentType<AutoFormErrorProps>;
   componentMap?: Record<string, React.ComponentType<AutoFormFieldProps>>;
   validators?: ValidatorConfig;
-  fieldValidators?: Partial<Record<keyof T, ValidatorConfig>>;
+  fieldValidators?: Partial<Record<keyof TInput, ValidatorConfig>>;
   validateOn?: "onChange" | "onBlur" | "onSubmit" | "manual";
+  /** Let the schema handle invalid native inputs and render its field messages. */
+  noValidate?: boolean;
   submitButtonProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
   resetButtonProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
 }

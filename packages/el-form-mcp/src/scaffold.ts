@@ -1,196 +1,193 @@
-// Deterministic El Form code generation from a simple field spec.
+import {
+  humanize,
+  validateFields,
+  type FieldSpec,
+} from "./fields.js";
 
-export type FieldType =
-  | "text"
-  | "email"
-  | "password"
-  | "number"
-  | "textarea"
-  | "checkbox"
-  | "select"
-  | "date"
-  | "url"
-  | "tel";
+export { fieldSpecInputSchema, fieldsToJsonSchema, validateFields } from "./fields.js";
+export type { FieldSpec, FieldSpecIssue, FieldSpecValidation, FieldType } from "./fields.js";
 
-export interface FieldSpec {
-  name: string;
-  type?: FieldType;
-  label?: string;
-  optional?: boolean;
-  options?: string[];
-}
+export { scaffoldVerification, type ScaffoldVerification } from "./scaffold-verification.js";
 
+export type ScaffoldApi = "autoform" | "useform";
+export const SCAFFOLD_THEMES = ["default", "minimal", "dark", "card", "inline", "dense"] as const;
+export type ScaffoldTheme = (typeof SCAFFOLD_THEMES)[number];
+
+/** Generate an importable schema and accessible React form without executing user input. */
 export function scaffoldForm(
   fields: FieldSpec[],
-  api: "autoform" | "useform" = "autoform"
+  api: ScaffoldApi = "autoform",
+  theme: ScaffoldTheme = "default"
 ): string {
-  return api === "useform" ? scaffoldUseForm(fields) : scaffoldAutoForm(fields);
-}
-
-function humanize(name: string): string {
-  return name
-    .replace(/[_-]+/g, " ")
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function zodForField(f: FieldSpec): string {
-  const label = f.label ?? humanize(f.name);
-  let base: string;
-  switch (f.type) {
-    case "number":
-      base = "z.number()";
-      break;
-    case "email":
-      base = 'z.string().email("Enter a valid email")';
-      break;
-    case "url":
-      base = 'z.string().url("Enter a valid URL")';
-      break;
-    case "checkbox":
-      base = "z.boolean()";
-      break;
-    case "date":
-      base = "z.string()";
-      break;
-    case "select":
-      if (f.options && f.options.length > 0) {
-        base = `z.enum([${f.options.map((o) => JSON.stringify(o)).join(", ")}])`;
-      } else {
-        base = "z.string()";
-      }
-      break;
-    case "password":
-      base = `z.string().min(8, ${JSON.stringify(`${label} must be at least 8 characters`)})`;
-      break;
-    case "textarea":
-    case "text":
-    case "tel":
-    default:
-      base = `z.string().min(1, ${JSON.stringify(`${label} is required`)})`;
-      break;
+  const result = validateFields(fields);
+  if (!result.ok) {
+    throw new Error(result.issues.map((entry) => `${entry.path.join(".")}: ${entry.message}`).join("\n"));
   }
-  if (f.optional) {
-    if (base.startsWith("z.string().min(1")) base = "z.string()";
-    base += ".optional()";
+  return api === "useform" ? scaffoldUseForm(result.fields) : scaffoldAutoForm(result.fields, theme);
+}
+
+function literal(value: unknown): string {
+  return JSON.stringify(value);
+}
+
+function zodForField(field: FieldSpec): string {
+  const label = field.label ?? humanize(field.name);
+  if (field.optional && ["text", "textarea", "tel"].includes(field.type ?? "text")) {
+    return 'z.string().transform(value => value === "" ? undefined : value).optional()';
   }
-  return base;
+  let schema: string;
+  switch (field.type) {
+    case "number": schema = "z.number()"; break;
+    case "email": schema = `z.string().email(${literal("Enter a valid email")})`; break;
+    case "url": schema = `z.string().url(${literal("Enter a valid URL")})`; break;
+    case "checkbox": schema = "z.boolean()"; break;
+    // Zod's .date() helper was added after the supported 3.22 floor.
+    case "date": schema = `z.string().refine(isCalendarDate, ${literal("Enter a valid calendar date")})`; break;
+    case "select": schema = `z.enum([${field.options!.map(literal).join(", ")}] as const)`; break;
+    // JSON Schema minLength counts Unicode code points. Match that portable
+    // contract instead of Zod's UTF-16-unit string length.
+    case "password": schema = `z.string().refine(value => Array.from(value).length >= 8, ${literal(`${label} must be at least 8 characters`)})`; break;
+    default: schema = `z.string().min(1, ${literal(`${label} is required`)})`;
+  }
+  if (field.optional && field.type !== "checkbox") {
+    // Keep the generated component's input type useful: native controls emit
+    // an empty string, but the submitted parsed output is `undefined`.
+    schema = `${schema}.or(z.literal("").transform(() => undefined)).optional()`;
+  } else if (field.optional) {
+    schema = `${schema}.optional()`;
+  }
+  return schema;
 }
 
-function buildSchema(fields: FieldSpec[]): string {
-  const lines = fields.map((f) => `  ${f.name}: ${zodForField(f)},`);
-  return `const schema = z.object({\n${lines.join("\n")}\n});`;
+function schemaLines(fields: FieldSpec[]): string {
+  return [
+    ...(fields.some((field) => field.type === "date")
+      ? [
+          "const isCalendarDate = (value: string) => {",
+          "  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;",
+          "  const day = new Date(value + \"T00:00:00Z\");",
+          "  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value;",
+          "};",
+          "",
+        ]
+      : []),
+    "export const generatedFormSchema = z.object({",
+    ...fields.map((field) => `  ${literal(field.name)}: ${zodForField(field)},`),
+    "});",
+    "export { generatedFormSchema as schema };",
+  ].join("\n");
 }
 
-function scaffoldAutoForm(fields: FieldSpec[]): string {
-  const fieldConfig = fields
-    .map((f) => {
-      const parts = [
-        `name: ${JSON.stringify(f.name)}`,
-        `label: ${JSON.stringify(f.label ?? humanize(f.name))}`,
-      ];
-      if (f.type && f.type !== "text") parts.push(`type: ${JSON.stringify(f.type)}`);
-      if (f.type === "select" && f.options) parts.push(`options: ${JSON.stringify(f.options)}`);
-      return `        { ${parts.join(", ")} },`;
-    })
-    .join("\n");
+function inputType(field: FieldSpec): string {
+  return ["email", "password", "number", "date", "url", "tel"].includes(field.type ?? "text") ? field.type! : "text";
+}
 
+function defaultValue(field: FieldSpec): string {
+  if (field.type === "checkbox") return "false";
+  if (field.type === "number") return "undefined";
+  if (field.type === "select") return field.optional ? "undefined" : literal(field.options![0]);
+  return literal("");
+}
+
+function componentSignature(): string[] {
+  return [
+    "export interface GeneratedFormProps {",
+    "  onSubmit: (data: z.output<typeof generatedFormSchema>) => void | Promise<void>;",
+    "}",
+  ];
+}
+
+function scaffoldAutoForm(fields: FieldSpec[], theme: ScaffoldTheme): string {
+  const configs = fields.map((field) => {
+    const parts = [`name: ${literal(field.name)}`, `label: ${literal(field.label ?? humanize(field.name))}`, `type: ${literal(field.type ?? "text")}`];
+    if (field.type === "select") {
+      const options = field.options!.map(option => ({ value: option, label: option }));
+      parts.push(`options: ${literal(options)}`);
+    }
+    if (field.optional) parts.push("required: false");
+    return `        { ${parts.join(", ")} },`;
+  });
   return [
     'import { AutoForm } from "el-form-react-components";',
     'import "el-form-react-components/styles.css";',
     'import { z } from "zod";',
     "",
-    buildSchema(fields),
+    schemaLines(fields),
     "",
-    "export function GeneratedForm() {",
+    ...componentSignature(),
+    "",
+    "export function GeneratedForm({ onSubmit }: GeneratedFormProps) {",
     "  return (",
     "    <AutoForm",
-    "      schema={schema}",
+    "      schema={generatedFormSchema}",
+    "      initialValues={{",
+    ...fields.map((field) => `        ${literal(field.name)}: ${defaultValue(field)},`),
+    "      }}",
     "      fields={[",
-    fieldConfig,
+    ...configs,
     "      ]}",
-    "      onSubmit={(data) => console.log(data)}",
+    ...(theme === "default" ? [] : [`      theme=${literal(theme)}`]),
+    "      noValidate",
+    "      onSubmit={onSubmit}",
     "    />",
     "  );",
     "}",
   ].join("\n");
 }
 
-function inputType(f: FieldSpec): string {
-  switch (f.type) {
-    case "email":
-    case "password":
-    case "number":
-    case "date":
-    case "url":
-    case "tel":
-      return f.type;
-    default:
-      return "text";
-  }
-}
-
-function defaultValueFor(f: FieldSpec): string {
-  if (f.type === "checkbox") return "false";
-  if (f.type === "number") return "undefined";
-  if (f.type === "select" && f.options && f.options.length > 0) {
-    return JSON.stringify(f.options[0]);
-  }
-  return '""';
-}
-
-function renderInput(f: FieldSpec): string {
-  const label = f.label ?? humanize(f.name);
-  const error = `        {formState.errors.${f.name} && <span>{formState.errors.${f.name}}</span>}`;
+function inputMarkup(field: FieldSpec): string[] {
+  const key = literal(field.name);
+  const label = literal(field.label ?? humanize(field.name));
+  const id = `formId + ${literal("-" + field.name)}`;
+  const error = `formState.errors[${key}]`;
+  const errorId = `${id} + "-error"`;
+  const common = `id={${id}} aria-invalid={${error} ? true : undefined} aria-describedby={${error} ? ${errorId} : undefined}`;
   let control: string;
-  if (f.type === "textarea") {
-    control = `        <textarea {...register(${JSON.stringify(f.name)})} placeholder=${JSON.stringify(label)} />`;
-  } else if (f.type === "checkbox") {
-    control = `        <input type="checkbox" {...register(${JSON.stringify(f.name)})} />`;
-  } else if (f.type === "select") {
-    const opts = (f.options ?? [])
-      .map((o) => `          <option value=${JSON.stringify(o)}>${o}</option>`)
-      .join("\n");
-    control = `        <select {...register(${JSON.stringify(f.name)})}>\n${opts}\n        </select>`;
+  if (field.type === "textarea") {
+    control = `<textarea ${common} {...register(${key})} />`;
+  } else if (field.type === "checkbox") {
+    control = `<input ${common} type="checkbox" {...register(${key})} />`;
+  } else if (field.type === "select") {
+    const options = field.options!.map(option =>
+      `          <option value={${literal(option)}}>{${literal(option)}}</option>`
+    );
+    if (field.optional) options.unshift('          <option value="">Select an option</option>');
+    control = [`<select ${common} {...register(${key})}>`, ...options, "        </select>"].join("\n");
   } else {
-    control = `        <input {...register(${JSON.stringify(f.name)})} type="${inputType(f)}" placeholder=${JSON.stringify(label)} />`;
+    control = `<input ${common} {...register(${key})} type=${literal(inputType(field))} />`;
   }
   return [
     "      <div>",
-    `        <label>${label}</label>`,
-    control,
-    error,
+    `        <label htmlFor={${id}}>{${label}}</label>`,
+    `        ${control}`,
+    `        {${error} && <p id={${errorId}} role="alert">{${error}}</p>}`,
     "      </div>",
-  ].join("\n");
+  ];
 }
 
 function scaffoldUseForm(fields: FieldSpec[]): string {
-  const defaults = fields.map((f) => `      ${f.name}: ${defaultValueFor(f)},`).join("\n");
-  const inputs = fields.map(renderInput).join("\n\n");
-
   return [
+    'import { useId } from "react";',
     'import { useForm } from "el-form-react-hooks";',
     'import { z } from "zod";',
     "",
-    buildSchema(fields),
+    schemaLines(fields),
     "",
-    "export function GeneratedForm() {",
+    ...componentSignature(),
+    "",
+    "export function GeneratedForm({ onSubmit }: GeneratedFormProps) {",
+    "  const formId = useId();",
     "  const { register, handleSubmit, formState } = useForm({",
-    "    validators: { onChange: schema },",
+    "    schema: generatedFormSchema,",
     "    defaultValues: {",
-    defaults,
+    ...fields.map((field) => `      ${literal(field.name)}: ${defaultValue(field)},`),
     "    },",
     "  });",
     "",
     "  return (",
-    "    <form onSubmit={handleSubmit((data) => console.log(data))}>",
-    inputs,
-    "",
-    "      <button type=\"submit\" disabled={formState.isSubmitting}>",
-    "        Submit",
-    "      </button>",
+    "    <form onSubmit={handleSubmit(onSubmit)} noValidate>",
+    ...fields.flatMap(inputMarkup),
+    "      <button type=\"submit\" disabled={formState.isSubmitting}>Submit</button>",
     "    </form>",
     "  );",
     "}",

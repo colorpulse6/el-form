@@ -42,13 +42,16 @@ only used if you choose to pass Tailwind utility strings through `classNames`
 
 ## 2. Pick a theme
 
-Pass the `theme` prop. There are three official values:
+Pass the `theme` prop. There are six official values:
 
-| `theme`     | Looks like                                              |
-| ----------- | ------------------------------------------------------- |
-| `"default"` | The shipped light theme (same as omitting the prop).    |
-| `"minimal"` | A flatter, lower-chrome variant.                        |
-| `"dark"`    | A dark-surface theme.                                   |
+| `theme` | Looks like |
+| --- | --- |
+| `"default"` | The shipped light theme, also used when omitted. |
+| `"minimal"` | A flatter, lower-chrome variant. |
+| `"dark"` | A dark-surface theme. |
+| `"card"` | A raised panel with touch-friendly controls. |
+| `"inline"` | A responsive layout for editing a record in place. |
+| `"dense"` | Tighter spacing for data-entry screens. |
 
 ```tsx
 <AutoForm schema={schema} theme="dark" onSubmit={handleSubmit} />
@@ -60,10 +63,35 @@ theme's variable block is already bundled in the shipped `styles.css` — there'
 
 ### See the themes live
 
-These are real `AutoForm`s rendered from the same schema, one per theme, plus a
-`classNames` override — exactly what you get from the snippets above:
+This is one real `AutoForm`. Switch the selector after entering a value to see
+the chosen style without losing the current draft. Submit valid input to inspect
+the live result and submit invalid input to see the same schema feedback in each
+preset:
 
 <ThemeShowcase />
+
+### Reuse a design choice
+
+`AutoFormDesign` is a small typed object for a product's own design choice. It
+contains the existing `theme`, `classNames`, and `componentMap` knobs, so it can
+be spread into each form without a preset registry.
+
+```tsx
+import type { AutoFormDesign } from "el-form-react-components";
+
+const supportDeskDesign: AutoFormDesign = {
+  theme: "inline",
+  classNames: {
+    submitButton: "support-save",
+    actions: "support-actions",
+  },
+};
+
+<AutoForm {...supportDeskDesign} schema={ticketSchema} onSubmit={saveTicket} />;
+```
+
+The object stays ordinary application code. Add a `componentMap` when your
+design system supplies custom field components.
 
 ## 3. Restyle with `classNames` slots
 
@@ -213,16 +241,12 @@ replace behavior to strip el-form's styling, you may now see the base class come
 through — override the specific properties you want, or use a [CSS-variable
 override](#4-override-css-variables) instead.
 
-## v1 limitations
+## Scope
 
-A few things are intentionally out of scope for this first release:
+The slots apply to generated fields and fields inside primitive or object array
+items. Use the dedicated array slots for the item wrapper, header, and add or
+remove buttons.
 
-- **Array-item field inputs** — fields rendered inside array items (both
-  primitive-array item inputs like `z.array(z.string())` and the nested
-  object-array field inputs/labels inside an `ArrayField`) render through a
-  separate path and do **not** yet receive the per-field `classNames` slots. The
-  array-level slots (`arrayItem` / `arrayHeader` / `arrayAddButton` /
-  `arrayRemoveButton`) are covered.
 - **Standalone components & `FormSwitch`** — `TextField`, `SelectField`,
   `TextareaField`, and `FormSwitch` are styled by the shipped CSS, but they don't
   yet accept `theme` or `classNames`. Those props are **AutoForm-only** this
