@@ -17,7 +17,8 @@
     "type-check": "tsc --noEmit",
     "test:playground": "node scripts/test-playground.mjs",
     "test:query-guide": "node scripts/test-query-guide.mjs",
-    "test:theme-guide": "node scripts/test-theme-guide.mjs"
+    "test:theme-guide": "node scripts/test-theme-guide.mjs",
+    "test:social-card": "node scripts/test-social-card.mjs"
   },
   "dependencies": {
     "@codesandbox/sandpack-react": "^2.19.0",

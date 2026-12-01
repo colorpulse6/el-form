@@ -1,4 +1,7 @@
 .playground {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
   --transform-border: var(--ifm-color-emphasis-300);
   --transform-surface: var(--ifm-background-surface-color);
   --transform-muted: var(--ifm-color-emphasis-700);

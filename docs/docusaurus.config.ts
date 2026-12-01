@@ -128,7 +128,7 @@ const config: Config = {
   ],
 
   themeConfig: {
-    image: "img/docusaurus-social-card.jpg",
+    image: "img/el-form-social-card.png",
     metadata: [
       {
         name: "keywords",

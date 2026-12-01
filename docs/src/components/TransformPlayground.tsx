@@ -1,3 +1,4 @@
+import { PlaygroundFieldset } from "./PlaygroundFieldset";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "el-form-react";
 import { z } from "zod";
@@ -144,7 +145,7 @@ export function TransformPlayground() {
   const trimId = `${instanceId}-trim`;
 
   return (
-    <section className={styles.playground} aria-labelledby={headingId}>
+    <PlaygroundFieldset className={styles.playground} aria-labelledby={headingId}>
       <div className={styles.header}>
         <div>
           <h3 id={headingId}>Input text, parsed output</h3>
@@ -174,6 +175,6 @@ export function TransformPlayground() {
         </label>
       </div>
       <QuantityForm idPrefix={instanceId} settings={activeSettings} />
-    </section>
+    </PlaygroundFieldset>
   );
 }

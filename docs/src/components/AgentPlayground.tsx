@@ -1,3 +1,4 @@
+import { PlaygroundFieldset } from "./PlaygroundFieldset";
 import { useId, useMemo, useRef, useState } from "react";
 import {
   SCAFFOLD_THEMES,
@@ -99,7 +100,7 @@ export function AgentPlayground() {
   };
 
   return (
-    <section className={styles.playground} aria-labelledby={instanceId + "-title"}>
+    <PlaygroundFieldset className={styles.playground} aria-labelledby={instanceId + "-title"}>
       <div className={styles.header}>
         <div>
           <h3 id={instanceId + "-title"}>Generate a form</h3>
@@ -181,6 +182,6 @@ export function AgentPlayground() {
           </details>
         </div>
       )}
-    </section>
+    </PlaygroundFieldset>
   );
 }

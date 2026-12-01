@@ -1,4 +1,5 @@
 .playground {
+  min-width: 0;
   margin: 1rem 0;
   padding: clamp(1rem, 3vw, 2rem);
   border: 1px solid var(--ifm-color-emphasis-300);

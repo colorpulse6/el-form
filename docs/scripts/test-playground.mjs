@@ -1,13 +1,22 @@
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 import { startDocsPreview } from "./preview-built-docs.mjs";
 
+const name = process.argv[2] ?? "chromium";
+const engine = { chromium, firefox, webkit }[name];
+if (!engine) throw new Error("Choose chromium, firefox or webkit.");
 const preview = await startDocsPreview();
 let browser;
 async function checkPlayground(width, height) {
   const context = await browser.newContext({ viewport: { width, height } });
   try {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: preview.origin });
+    if (name === "chromium") {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: preview.origin });
+    } else {
+      // A clipboard prompt depends on native OS permissions. Exercise the documented
+      // manual-copy fallback in the other two engines without opening that prompt.
+      await context.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+    }
     const page = await context.newPage();
     page.setDefaultTimeout(7000);
     const pageErrors = [];
@@ -66,7 +75,21 @@ async function checkPlayground(width, height) {
     assert.equal(await page.getByRole("combobox", { name: /^Theme/ }).isDisabled(), true);
     await code.filter({ hasText: 'from "el-form-react-hooks"' }).waitFor();
     await page.getByRole("button", { name: "Copy TSX" }).click();
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await code.innerText());
+    if (name === "chromium") {
+      await page.getByRole("button", { name: "Copied", exact: true }).waitFor();
+      assert.ok(await code.evaluate(async source => (await navigator.clipboard.readText()) === source.textContent));
+    } else {
+      await page.getByRole("status").filter({ hasText: "Select the code and copy it manually" }).waitFor();
+      const selectedCode = await code.evaluate(source => {
+        const range = document.createRange();
+        range.selectNodeContents(source);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        return selection.toString() === source.textContent;
+      });
+      assert.equal(selectedCode, true, "the complete generated code must remain selectable");
+    }
 
     await page.goBack();
     await heading.filter({ hasText: "Schema transforms" }).waitFor();
@@ -87,14 +110,27 @@ async function checkPlayground(width, height) {
     await page.getByLabel("Generated TypeScript component").waitFor();
     assert.deepEqual(pageErrors, [], "browser runtime errors");
     assert.deepEqual([...new Set(remoteRequests.filter(host => /sandpack|codesandbox/.test(host)))], [], "local examples started an external sandbox");
-    console.log(`PASS ${width}×${height} • parsed and invalid submits, generator errors, schema, clipboard, history and both inline guides`);
+    console.log(`PASS ${name} ${width}×${height} • parsed and invalid submits, generator errors, schema, clipboard, history and both inline guides`);
   } finally {
     await context.close();
   }
 }
 
 try {
-  browser = await chromium.launch();
+  browser = await engine.launch();
+  const staticPage = await browser.newPage({ javaScriptEnabled: false });
+  try {
+    for (const [route, summary, label] of [
+      ["/docs/guides/use-form", "Try the schema transform", "Quantity to transform"],
+      ["/docs/guides/ai-agents", "Try the form generator", "Field description"],
+    ]) {
+      await staticPage.goto(preview.origin + route);
+      await staticPage.getByText(summary, { exact: true }).click();
+      assert.ok(await staticPage.getByLabel(label, { exact: true }).isDisabled(), "static form should wait for hydration");
+    }
+  } finally {
+    await staticPage.close();
+  }
   await checkPlayground(1280, 900);
   await checkPlayground(390, 844);
 } finally {

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve, sep, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const defaultBuild = fileURLToPath(new URL("../build", import.meta.url));
+const defaultBuild = process.env.EL_FORM_DOCS_BUILD ?? fileURLToPath(new URL("../build", import.meta.url));
 const contentTypes = {
   ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript",
   ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png",
