@@ -1,5 +1,42 @@
 # el-form-react-components
 
+## 5.0.0
+
+### Major Changes
+
+- 7fd3b5b: Infer editable input and parsed submission types from a Zod schema. All submit paths await the schema and pass its output to the callback. Forms that previously parsed their data again in the callback can remove that second parse. Additional async schema rules now block invalid submissions.
+
+  If you explicitly provided only the editable type for a transforming schema, remove that type argument to infer both sides, or supply `<z.input<typeof schema>, z.output<typeof schema>>` with `schema`. A form without a transforming schema can keep its single type argument.
+
+### Minor Changes
+
+- 3e671a6: Generate a typed form with an application-provided submit callback and matching input JSON Schema. Check example data and get structured field errors through the MCP server. The scaffold now supports AutoForm themes and emits labelled custom controls. If you saved a previous scaffold, it continues to run as written. New scaffolds take an `onSubmit` prop.
+
+  Allow the native `tel` input type in AutoForm field configurations. Keep the numeric value zero visible in registered number controls. Add the optional native `noValidate` prop to AutoForm so a schema can supply field feedback on invalid email submissions. Ordinary validation failures appear in the form. Supply `onError` for application diagnostics.
+
+- 6aef07c: Add a typed `select` prop for anchored `FormSwitch` branches and document the supported conditional-form API.
+- 65ec9b6: Add card, inline and dense AutoForm themes, a reusable AutoFormDesign type, and field-level styling and rendering for array items. The MCP generator supports each named theme.
+- 6b57c58: Give standalone text, textarea and select controls distinct DOM IDs so labels and errors stay with their own form. Pass an explicit `id` on a control or a `formId` to the provider for predictable IDs.
+
+### Patch Changes
+
+- 8bca06e: Preserve explicit zero and false discriminators in generated FormSwitch branches. Render each registered number, checkbox, select and textarea with its label and linked field error.
+- 9118e41: Improve the contrast of form error text in the dense preset and on other light form surfaces.
+- 14c096d: Restore React 16.8+ compatibility for the core React packages while keeping modern optional packages on React 18+.
+- 14c096d: Keep repeated AutoForm controls, labels and errors associated with their own form. Supply an optional `id` for predictable HTML or for multiple server-rendered forms on React 16 and 17.
+- Updated dependencies [3e671a6]
+- Updated dependencies [e082aa8]
+- Updated dependencies [40ed1da]
+- Updated dependencies [72b9b13]
+- Updated dependencies [7fd3b5b]
+- Updated dependencies [9537cf9]
+- Updated dependencies [14c096d]
+- Updated dependencies [8fa3e81]
+- Updated dependencies [6b57c58]
+- Updated dependencies [1968a60]
+  - el-form-react-hooks@4.0.0
+  - el-form-core@2.3.5
+
 ## 4.8.1
 
 ### Patch Changes

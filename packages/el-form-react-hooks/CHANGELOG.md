@@ -1,5 +1,33 @@
 # el-form-react-hooks
 
+## 4.0.0
+
+### Major Changes
+
+- 7fd3b5b: Infer editable input and parsed submission types from a Zod schema. All submit paths await the schema and pass its output to the callback. Forms that previously parsed their data again in the callback can remove that second parse. Additional async schema rules now block invalid submissions.
+
+  If you explicitly provided only the editable type for a transforming schema, remove that type argument to infer both sides, or supply `<z.input<typeof schema>, z.output<typeof schema>>` with `schema`. A form without a transforming schema can keep its single type argument.
+
+### Minor Changes
+
+- e082aa8: Allow an explicitly selected Standard Schema v1 parser in `useForm`. Yup, Valibot, and other compatible schemas can now pass their parsed output to submit callbacks while validator-only schemas keep their existing raw-input callback behavior.
+- 9537cf9: Add an optional TanStack Query v5 integration for editing cached records with parsed El Form submissions. Forms can accept canonical values after a save and keep edits made while waiting. The MCP includes a reference topic for the integration.
+
+### Patch Changes
+
+- 3e671a6: Generate a typed form with an application-provided submit callback and matching input JSON Schema. Check example data and get structured field errors through the MCP server. The scaffold now supports AutoForm themes and emits labelled custom controls. If you saved a previous scaffold, it continues to run as written. New scaffolds take an `onSubmit` prop.
+
+  Allow the native `tel` input type in AutoForm field configurations. Keep the numeric value zero visible in registered number controls. Add the optional native `noValidate` prop to AutoForm so a schema can supply field feedback on invalid email submissions. Ordinary validation failures appear in the form. Supply `onError` for application diagnostics.
+
+- 40ed1da: Keep submission status accurate when asynchronous parses or save callbacks overlap. Each submit receives the output parsed from its own input. The newest attempt controls form errors and success state. Reset starts fresh submission and validation counters.
+- 72b9b13: Keep parsed validation errors and touched state with the correct row during array edits. Resolve nested field paths consistently for validation, focus and error display. Add a bundled field-array guide and a runnable order editor.
+- 14c096d: Restore React 16.8+ compatibility for the core React packages while keeping modern optional packages on React 18+.
+- 8fa3e81: Retained submit callbacks now use the latest committed form values, schema, and configured submit handler while preserving the snapshot captured by an in-flight submission.
+- 6b57c58: Give standalone text, textarea and select controls distinct DOM IDs so labels and errors stay with their own form. Pass an explicit `id` on a control or a `formId` to the provider for predictable IDs.
+- Updated dependencies [7fd3b5b]
+- Updated dependencies [1968a60]
+  - el-form-core@2.3.5
+
 ## 3.16.1
 
 ### Patch Changes
