@@ -30,6 +30,11 @@
   text-transform: uppercase;
 }
 
+:global([data-theme="dark"]) .eyebrow,
+:global([data-theme="dark"]) .schema summary {
+  color: #93c5fd;
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;
@@ -151,6 +156,12 @@
   color: #e5eefc;
   font-size: 0.8rem;
   line-height: 1.5;
+}
+
+.code:focus-visible,
+.schema pre:focus-visible {
+  outline: 3px solid var(--ifm-color-primary);
+  outline-offset: 3px;
 }
 
 .copyError {

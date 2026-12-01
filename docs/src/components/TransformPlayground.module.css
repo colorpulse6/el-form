@@ -118,6 +118,10 @@
   font-weight: 650;
 }
 
+:global([data-theme="dark"]) .error {
+  color: #fca5a5;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -135,8 +139,9 @@
 }
 
 .primary {
-  border: 1px solid var(--ifm-color-primary);
-  background: var(--ifm-color-primary);
+  /* #2e63c2 keeps white button text above WCAG AA's 4.5:1 threshold. */
+  border: 1px solid #2e63c2;
+  background: #2e63c2;
   color: #fff;
 }
 

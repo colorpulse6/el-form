@@ -53,7 +53,7 @@ function ReservationEditor() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="mb-1 text-lg">Reservation editor</h3>
-          <p className="mb-0 text-sm opacity-80">
+          <p className="mb-0 text-sm">
             The form edits text, while <code>save</code> receives a number.
           </p>
         </div>
@@ -111,7 +111,7 @@ function ReservationEditor() {
               Guest
               <input className="mt-1 block w-full" {...form.register("guest")} />
               {form.formState.errors.guest && (
-                <span className="block text-sm text-red-700" role="alert">
+                <span className="query-form-error block text-sm" role="alert">
                   {form.formState.errors.guest}
                 </span>
               )}
@@ -120,7 +120,7 @@ function ReservationEditor() {
               Seats
               <input className="mt-1 block w-full" inputMode="numeric" {...form.register("seats")} />
               {form.formState.errors.seats && (
-                <span className="block text-sm text-red-700" role="alert">
+                <span className="query-form-error block text-sm" role="alert">
                   {form.formState.errors.seats}
                 </span>
               )}
@@ -129,7 +129,7 @@ function ReservationEditor() {
               Note
               <input className="mt-1 block w-full" {...form.register("note")} />
               {form.formState.errors.note && (
-                <span className="block text-sm text-red-700" role="alert">
+                <span className="query-form-error block text-sm" role="alert">
                   {form.formState.errors.note}
                 </span>
               )}

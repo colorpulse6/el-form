@@ -16,6 +16,7 @@
     "test": "vitest run",
     "type-check": "tsc --noEmit",
     "test:playground": "node scripts/test-playground.mjs",
+    "test:a11y": "node scripts/test-form-accessibility.mjs",
     "test:query-guide": "node scripts/test-query-guide.mjs",
     "test:theme-guide": "node scripts/test-theme-guide.mjs",
     "test:social-card": "node scripts/test-social-card.mjs"
@@ -48,6 +49,7 @@
     "@docusaurus/tsconfig": "3.8.0",
     "@docusaurus/types": "3.8.0",
     "@testing-library/react": "^14.1.2",
+    "axe-core": "4.10.3",
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
     "jsdom": "^24.0.0",

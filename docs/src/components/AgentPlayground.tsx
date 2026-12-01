@@ -177,10 +177,10 @@ export function AgentPlayground() {
             </button>
           </div>
           {copyFailed("code") && <p className={styles.copyError} role="status">Copy is unavailable in this browser. Select the code and copy it manually.</p>}
-          <pre className={styles.code} aria-label="Generated TypeScript component"><code>{generated.code}</code></pre>
+          <pre className={styles.code} aria-label="Generated TypeScript component" tabIndex={0}><code>{generated.code}</code></pre>
           <details className={styles.schema}>
             <summary>Input JSON Schema</summary>
-            <pre aria-label="Generated input JSON Schema"><code>{JSON.stringify(generated.schema, null, 2)}</code></pre>
+            <pre aria-label="Generated input JSON Schema" tabIndex={0}><code>{JSON.stringify(generated.schema, null, 2)}</code></pre>
           </details>
           <details className={styles.schema} onToggle={event => setTestOpen(event.currentTarget.open)}>
             <summary>Submission test</summary>
@@ -191,7 +191,7 @@ export function AgentPlayground() {
                   {feedback?.target === "test" && feedback.copied ? "Test copied" : "Copy test"}
                 </button>
                 {copyFailed("test") && <p role="status">Copy is unavailable in this browser. Select the test and copy it manually.</p>}
-                <pre className={styles.code} aria-label="Generated submission test"><code>{verification.testSource}</code></pre>
+                <pre className={styles.code} aria-label="Generated submission test" tabIndex={0}><code>{verification.testSource}</code></pre>
               </>
             )}
           </details>
