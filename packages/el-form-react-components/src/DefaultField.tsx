@@ -1,9 +1,10 @@
-import type { FC } from "react";
+import React from "react";
 import { fieldAriaProps } from "./fieldAria";
+import { FormIdContext } from "./formControlIds";
 import type { AutoFormFieldProps } from "./types";
 import { cx } from "./utils/cx";
 
-export const DefaultField: FC<AutoFormFieldProps> = ({
+export const DefaultField: React.FC<AutoFormFieldProps> = ({
   name,
   label,
   type = "text",
@@ -22,7 +23,8 @@ export const DefaultField: FC<AutoFormFieldProps> = ({
   errorClassName,
   classNames,
 }: AutoFormFieldProps) => {
-  const fieldId = `field-${name}`;
+  const prefix = React.useContext(FormIdContext);
+  const fieldId = prefix ? `${prefix}-${name}-input` : `field-${name}`;
   const aria = fieldAriaProps({ fieldId, error, touched, required });
   const hasError = touched && error;
 

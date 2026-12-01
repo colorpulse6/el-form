@@ -57,8 +57,8 @@ describe("AutoForm a11y", () => {
     fireEvent.click(screen.getByRole("button", { name: /submit/i }));
 
     const err = await screen.findByRole("alert");
-    expect(err.getAttribute("id")).toBe("field-email-error");
+    expect(err.id).toBeTruthy();
     expect(email.getAttribute("aria-invalid")).toBe("true");
-    expect(email.getAttribute("aria-describedby")).toBe("field-email-error");
+    expect(email.getAttribute("aria-describedby")).toBe(err.id);
   });
 });

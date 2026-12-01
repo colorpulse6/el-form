@@ -1,3 +1,4 @@
+import React from "react";
 import { useFormContext, useField } from "el-form-react-hooks";
 import type { Path } from "el-form-react-hooks";
 import type { BaseFieldProps } from "./types";
@@ -37,7 +38,7 @@ export function TextField<T extends Record<string, any>, Name extends Path<T>>({
   ...props
 }: BaseFieldProps<T, Name> & {
   type?: "text" | "email" | "password" | "url" | "tel";
-}) {
+}): React.ReactElement {
   const form = useFormContext<T>();
   const { error, touched } = useField<T, Name>(name);
   const registration = form.form.register(name) as Record<string, any>;
@@ -90,7 +91,7 @@ export function TextareaField<
   ...props
 }: BaseFieldProps<T, Name> & {
   rows?: number;
-}) {
+}): React.ReactElement {
   const form = useFormContext<T>();
   const { error, touched } = useField<T, Name>(name);
   const registration = form.form.register(name) as Record<string, any>;
@@ -140,7 +141,7 @@ export function SelectField<T extends Record<string, any>, Name extends Path<T>>
   ...props
 }: BaseFieldProps<T, Name> & {
   options: Array<{ value: string; label: string }>;
-}) {
+}): React.ReactElement {
   const form = useFormContext<T>();
   const { error, touched } = useField<T, Name>(name);
   const registration = form.form.register(name) as Record<string, any>;

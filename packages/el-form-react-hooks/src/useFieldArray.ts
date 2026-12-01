@@ -1,4 +1,5 @@
-import { useContext, useRef, useSyncExternalStore, useCallback } from "react";
+import React from "react";
+import { useSyncExternalStore } from "use-sync-external-store/shim";
 import { getNestedValue } from "el-form-core";
 import { SubscriptionContext } from "./SubscriptionContext";
 import { FormContext } from "./FormContext";
@@ -10,6 +11,8 @@ import type {
   ArrayElement,
 } from "./types";
 import type { PathValue } from "./types/path";
+
+const { useContext, useRef, useCallback } = React;
 
 const EMPTY_ARRAY: any[] = [];
 

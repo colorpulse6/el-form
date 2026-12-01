@@ -20,7 +20,7 @@ Get up and running with El Form in just a few minutes. Create beautiful, type-sa
 </div>
 
 <Callout type="info" title="Prerequisites">
-Make sure you have React 16.8+ in your project. TypeScript is recommended but optional. El Form works great with Next.js, Vite, and Create React App.
+The core hooks, components, and umbrella packages support React 16.8+. The generated `useForm` experience and the optional React Query adapter require React 18+. TypeScript is recommended but optional. El Form works great with Next.js, Vite, and Create React App.
 </Callout>
 
 <ProgressSteps

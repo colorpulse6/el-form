@@ -1,4 +1,4 @@
-import * as React from "react";
+import React from "react";
 import { useForm } from "el-form-react-hooks";
 import type { UseFormReturn, Path } from "el-form-react-hooks";
 import type { ValidatorConfig } from "el-form-core";
@@ -22,6 +22,7 @@ import {
 } from "el-form-core";
 import { FormSwitch, FormCase } from "./Form";
 import { DefaultField } from "./DefaultField";
+import { FormIdContext, useFormInstanceId } from "./formControlIds";
 import { cx } from "./utils/cx";
 
 // Zod helpers now come from el-form-core (Zod 4 only)
@@ -569,6 +570,7 @@ export function AutoForm<
   TOutput = TInput
 >({
   schema,
+  id,
   fields,
   initialValues = {},
   layout = "flex",
@@ -587,6 +589,7 @@ export function AutoForm<
   submitButtonProps,
   resetButtonProps,
 }: AutoFormProps<TInput, TOutput>) {
+  const instanceId = useFormInstanceId();
   // Special handling for root-level discriminated unions
   const inputSchema = unwrapZodType(schema as z.ZodTypeAny);
   const isRootDiscriminatedUnion =
@@ -748,6 +751,7 @@ export function AutoForm<
       data-el-form-theme={theme && theme !== "default" ? theme : undefined}
     >
       <form
+        id={id}
         noValidate={noValidate}
         className={classNames?.form}
         onSubmit={handleSubmit(onSubmit, onError)}
@@ -847,13 +851,13 @@ export function AutoForm<
   );
 
   // If children render prop is provided, render it along with the form
-  if (children) {
-    return (
+  const content = children ? (
       <div
         className={cx("el-form-container", classNames?.container)}
         data-el-form-theme={theme && theme !== "default" ? theme : undefined}
       >
         <form
+          id={id}
           noValidate={noValidate}
           className={classNames?.form}
           onSubmit={handleSubmit(onSubmit, onError)}
@@ -871,9 +875,7 @@ export function AutoForm<
           </div>
         </form>
       </div>
-    );
-  }
+  ) : defaultForm;
 
-  // Default rendering without render prop
-  return defaultForm;
+  return <FormIdContext.Provider value={id ?? instanceId}>{content}</FormIdContext.Provider>;
 }

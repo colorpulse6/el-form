@@ -1,11 +1,4 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useMemo,
-  useCallback,
-} from "react";
+import React from "react";
 import { SubscriptionContext } from "./SubscriptionContext";
 import { UseFormReturn, FormContextValue } from "./types";
 import {
@@ -13,6 +6,8 @@ import {
   getDiscriminatedUnionInfo,
   getLiteralValue,
 } from "el-form-core";
+
+const { createContext, useContext, useEffect, useRef, useMemo, useCallback } = React;
 
 // Context with proper generic typing
 const FormContext = createContext<FormContextValue<any> | undefined>(undefined);

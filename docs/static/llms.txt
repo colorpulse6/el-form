@@ -13,7 +13,7 @@ Key facts:
 - Reactive external values: `useForm({ values, keepDirtyValues })` re-syncs to props/server data (RHF `values` / Formik `enableReinitialize` equivalent).
 - Parsed submissions: useForm({ schema }) separates editable input from the parsed callback value for Zod and Standard Schema v1 providers such as Yup and Valibot. AutoForm generates fields from Zod metadata.
 - Validation-agnostic: Zod (v3 + v4), Yup, Valibot, custom validators, or no validation. Validation libraries are optional peer installs.
-- TypeScript-first with strong inference. Works with Next.js, Vite, Remix, CRA. React 18+.
+- TypeScript-first with strong inference. The core React packages support React 16.8+. Use React 18+ for the generated useForm component and the optional React Query adapter.
 - MIT licensed. Repo: https://github.com/colorpulse6/el-form
 
 ## Packages

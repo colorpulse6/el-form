@@ -39,7 +39,7 @@ npm install yup
 npm install valibot
 ```
 
-Use React 18+ for the generated examples, which can use React.useId.
+The core React packages support React 16.8+. The generated useForm component uses React.useId and requires React 18+, as does the optional React Query adapter.
 
 --------------------------------------------------------------------------------
 ## Packages

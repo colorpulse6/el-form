@@ -49,6 +49,7 @@ interface AutoFormProps<T extends Record<string, any>, Output = T> {
 
   // Optional configuration
   fields?: AutoFormFieldConfig[];
+  id?: string;
   initialValues?: Partial<T>;
   layout?: "grid" | "flex";
   columns?: GridColumns;
@@ -186,6 +187,12 @@ interface AutoFormFieldConfig {
   onSubmit={handleSubmit}
 />
 ```
+
+#### id
+
+Pass an optional HTML form ID such as `id="billing"` when you need predictable identifiers. AutoForm uses it to associate its generated fields, labels and error messages. On React 18 and later, repeated forms get distinct IDs automatically. For server-rendered forms on React 16 or 17, supply a different `id` for each instance so labels work before hydration.
+
+React applications that hydrate separate roots on the same page can use a distinct `identifierPrefix` per root. [React’s useId reference](https://react.dev/reference/react/useId#using-the-same-id-prefix-on-the-client-and-the-server)
 
 #### initialValues
 

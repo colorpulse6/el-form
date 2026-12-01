@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+import React from "react";
 import type { ValidatorConfig } from "el-form-core";
 import {
   submissionSchema,
@@ -35,6 +35,8 @@ import {
   isNativeFile,
   isNativeFileList,
 } from "./utils";
+
+const { useState, useCallback, useRef, useEffect } = React;
 
 // `NoInfer` became a TypeScript intrinsic after the project's supported 5.2
 // floor. Keep schema inference stable without emitting that newer global name.

@@ -149,6 +149,8 @@ export interface AutoFormProps<
    * value. For Zod transforms, these can be different types.
    */
   schema: FormSchema<TInput, TOutput>;
+  /** Stable HTML form id and prefix for the generated controls. */
+  id?: string;
   fields?: AutoFormFieldConfig[];
   initialValues?: Partial<TInput>;
   layout?: "grid" | "flex";

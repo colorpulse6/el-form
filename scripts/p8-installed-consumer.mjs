@@ -47,6 +47,11 @@ const consumers = [
 const verificationTestTools = { jsdom: "24.1.3", vitest: "2.1.9" };
 const offline = process.argv.includes("--offline");
 const skipBuild = process.argv.includes("--skip-build");
+const browserFlag = process.argv.indexOf("--browser");
+const browser = browserFlag === -1 ? undefined : process.argv[browserFlag + 1];
+if (browserFlag !== -1 && !["chromium", "firefox", "webkit", "all"].includes(browser)) {
+  throw new Error("--browser must be chromium, firefox, webkit, or all.");
+}
 
 function run(command, args, cwd = root) {
   process.stdout.write(`\n$ ${command} ${args.join(" ")}\n`);
@@ -97,7 +102,7 @@ async function generateConsumerForms() {
     { name: "email", type: "email" }, { name: "password", type: "password" },
     { name: "seats", type: "number" }, { name: "accept", type: "checkbox" },
     { name: "role", type: "select", options: ["member", "owner"] },
-    { name: "day", type: "date", optional: true }, { name: "url", type: "url", optional: true },
+    { name: "day", type: "date" }, { name: "url", type: "url", optional: true },
     { name: "phone", type: "tel", optional: true }, { name: "notes", type: "textarea", optional: true },
     { name: "nickname", type: "text", optional: true },
   ];
@@ -333,6 +338,9 @@ try {
     runGeneratedVerification();
     run("node", ["runtime.mjs"], consumer);
     run("node", [join(root, "scripts", "generated-consumer-runtime.cjs"), consumer], consumer);
+    if (browser) {
+      run("node", [join(root, "scripts", "generated-consumer-browser.mjs"), consumer, "--browser", browser], consumer);
+    }
   }
   process.stdout.write("\nParsed submit and generated form compatibility passed.\n");
 } finally {

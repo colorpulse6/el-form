@@ -1,5 +1,7 @@
-import { createContext, useContext } from "react";
+import React from "react";
 import type { FormState } from "./types";
+
+const { createContext, useContext } = React;
 
 export interface SubscriptionContextValue<T extends Record<string, any>> {
   subscribe: (cb: () => void) => () => void;
