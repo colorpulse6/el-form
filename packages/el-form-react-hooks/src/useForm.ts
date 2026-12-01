@@ -26,6 +26,7 @@ import {
   createFieldOperationsManager,
   createFormStateManager,
   createSubmitOperationsManager,
+  createFormActivity,
   createErrorManagementManager,
   createFormHistoryManager,
   createFocusManager,
@@ -127,10 +128,11 @@ export function useForm<T extends Record<string, any>, Output = T>(
   // (`validateFieldAsync`), so a plain keystroke with no async validator never
   // flips it. The explicit submit/`trigger()` actions wrap their whole
   // validation pass (sync + async), so `isValidating` is briefly true there.
-  const pendingValidationsRef = useRef(0);
+  const activityRef = useRef(createFormActivity());
   const runValidating = useCallback(
     async <R,>(fn: () => Promise<R>): Promise<R> => {
-      if (++pendingValidationsRef.current === 1) {
+      const activity = activityRef.current;
+      if (++activity.pendingValidations === 1) {
         setFormState((prev) =>
           prev.isValidating ? prev : { ...prev, isValidating: true }
         );
@@ -138,7 +140,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
       try {
         return await fn();
       } finally {
-        if (--pendingValidationsRef.current === 0) {
+        if (--activity.pendingValidations === 0 && activityRef.current === activity) {
           setFormState((prev) =>
             prev.isValidating ? { ...prev, isValidating: false } : prev
           );
@@ -215,6 +217,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
 
   const submitOperations = createSubmitOperationsManager<T, Output>({
     formState,
+    activityRef,
     setFormState,
     validationManager,
     onSubmit,
@@ -668,6 +671,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
   // Reset form - simplified with dirty manager
   const reset = useCallback(
     (options?: ResetOptions<T>) => {
+      activityRef.current = createFormActivity();
       const newValues = options?.values ?? stateOptions.defaultValues;
 
       if (!options?.keepDirty) {
