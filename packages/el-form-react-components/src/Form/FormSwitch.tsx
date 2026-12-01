@@ -1,24 +1,9 @@
-import React, { createContext } from "react";
-import { UseFormReturn, useField, useFormContext } from "el-form-react-hooks";
+import React from "react";
+import { type UseFormReturn, useField, useFormContext, useFormSelector, useDiscriminatedUnionContext, shallowEqual } from "el-form-react-hooks";
 import type { AutoFormFieldConfig } from "../types";
-import { useDiscriminatedUnionContext } from "el-form-react-hooks";
-import { getDiscriminatedUnionInfo, getLiteralValue } from "el-form-core";
+import { getDiscriminatedUnionInfo, getNestedValue } from "el-form-core";
 import type { z } from "zod";
-import { cx } from "../utils/cx";
-
-// Discriminated Union Context for schema-driven FormSwitch
-interface DiscriminatedUnionContextValue {
-  schema?: z.ZodTypeAny;
-  unionMetadata?: {
-    discriminatorField: string;
-    options: Array<{ value: string; label: string }>;
-    unionOptions: Record<string, any[]>;
-  };
-}
-
-const DiscriminatedUnionContext = createContext<
-  DiscriminatedUnionContextValue | undefined
->(undefined);
+import { DefaultField } from "../DefaultField";
 
 // Supported primitive discriminator types
 type DiscriminatorPrimitive = string | number | boolean;
@@ -52,390 +37,167 @@ export type FormSwitchProps<T extends Record<string, any>, Output = T> =
   | SchemaDrivenProps
   | BackCompatProps<T, Output>;
 
-// Implementation
-const FormSwitchImpl = (props: any) => {
-  // Handle schema-aware overload first
-  if ("schema" in props) {
-    const { schema, field, children } = props;
-    const ctx = useFormContext();
-    const formApi = ctx?.form;
+type InternalFormSwitchProps = {
+  schema?: z.ZodTypeAny;
+  field?: string;
+  unionOptions?: Record<string, AutoFormFieldConfig[]>;
+  discriminatorValue?: DiscriminatorPrimitive;
+  renderCase?: (
+    value: DiscriminatorPrimitive,
+    fields: AutoFormFieldConfig[],
+    form: UseFormReturn<any>
+  ) => React.ReactNode;
+  children?: React.ReactNode;
+  on?: DiscriminatorPrimitive | null;
+  form?: UseFormReturn<any>;
+};
+type DiscriminatedUnionInfo = NonNullable<ReturnType<typeof getDiscriminatedUnionInfo>>;
 
-    // Extract discriminator info
-    const unionInfo = getDiscriminatedUnionInfo(schema);
-    if (!unionInfo) {
-      console.warn("FormSwitch: Provided schema is not a discriminated union");
-      return <>{children}</>;
-    }
+function BranchField({ field }: { field: AutoFormFieldConfig }) {
+  const { form } = useFormContext();
+  const { name } = field;
+  const { value, error, touched } = useFormSelector(state => ({
+    value: getNestedValue(state.values, name),
+    error: state.errors[name] ?? getNestedValue(state.errors, name),
+    touched: state.touched[name] ?? getNestedValue(state.touched, name),
+  }), shallowEqual);
+  const registered = form.register(name);
+  const Component = field.component ?? DefaultField;
+  return (
+    <Component
+      {...field}
+      label={field.label ?? name}
+      value={value}
+      error={error}
+      touched={touched}
+      onChange={registered.onChange}
+      onBlur={registered.onBlur}
+      inputRef={registered.ref}
+    />
+  );
+}
 
-    // Use provided field or default to discriminator field
-    const activeField = field || unionInfo.discriminator;
-
-    // Validate field matches discriminator
-    if (activeField !== unionInfo.discriminator) {
-      console.warn(
-        `FormSwitch: Field "${activeField}" doesn't match the discriminator "${unionInfo.discriminator}" in your discriminated union schema.`
-      );
-    }
-
-    // Create discriminated union context value for type inference
-    const discriminatedUnionValue: DiscriminatedUnionContextValue = {
-      schema,
-      unionMetadata: {
-        discriminatorField: unionInfo.discriminator,
-        options: unionInfo.options.map((option: any) => {
-          const discriminatorValue = getLiteralValue(
-            option.shape[unionInfo.discriminator]
-          );
-          return {
-            value: String(discriminatorValue),
-            label:
-              String(discriminatorValue).charAt(0).toUpperCase() +
-              String(discriminatorValue).slice(1),
-          };
-        }),
-        unionOptions: unionInfo.options.reduce(
-          (acc: Record<string, any[]>, option: any) => {
-            const discriminatorValue = getLiteralValue(
-              option.shape[unionInfo.discriminator]
-            );
-            acc[String(discriminatorValue)] = [];
-            return acc;
-          },
-          {}
-        ),
-      },
-    };
-
-    // Read current discriminant value
-    const slice = useField(activeField);
-    const current = slice.value as any;
-
-    // If the discriminator hasn't been set yet, don't attempt to render a branch.
-    if (current == null) return null;
-
-    // Render children with FormCase filtering and discriminated union context
-    return (
-      <DiscriminatedUnionContext.Provider value={discriminatedUnionValue}>
-        {(() => {
-          const childrenArray = React.Children.toArray(children);
-          for (const child of childrenArray) {
-            if (!React.isValidElement(child)) continue;
-            const childProps: any = child.props;
-            if (childProps?.value === current) {
-              return childProps.children(formApi as UseFormReturn<any>);
-            }
-          }
-          return null;
-        })()}
-      </DiscriminatedUnionContext.Provider>
+function SchemaFormSwitch({ field, children, unionInfo }: {
+  field?: string;
+  children?: React.ReactNode;
+  unionInfo: DiscriminatedUnionInfo;
+}) {
+  const { form } = useFormContext();
+  const activeField = field || unionInfo.discriminator;
+  const current = useField(activeField).value;
+  if (activeField !== unionInfo.discriminator) {
+    console.warn(
+      `FormSwitch: Field "${activeField}" doesn't match the discriminator "${unionInfo.discriminator}" in your discriminated union schema.`
     );
   }
+  return current == null ? null : <>{renderMatchingCase(children, current, form)}</>;
+}
 
-  // Handle regular FormSwitch logic
-  const discriminatedUnionContext = useDiscriminatedUnionContext();
-
-  // Helper to validate field matches discriminator in discriminated union schemas
-  const validateDiscriminatedUnionField = (field: string) => {
-    if (!discriminatedUnionContext?.schema) return;
-
-    const unionInfo = getDiscriminatedUnionInfo(
-      discriminatedUnionContext.schema
+function validateDiscriminatedUnionField(
+  discriminatedUnionContext: ReturnType<typeof useDiscriminatedUnionContext>,
+  field: string
+) {
+  if (!discriminatedUnionContext?.schema) return;
+  const unionInfo = getDiscriminatedUnionInfo(discriminatedUnionContext.schema);
+  if (unionInfo && unionInfo.discriminator !== field) {
+    console.warn(
+      `FormSwitch: Field "${field}" doesn't match the discriminator "${unionInfo.discriminator}" in your discriminated union schema. ` +
+        `Consider using field="${unionInfo.discriminator}" to match your schema.`
     );
-    if (unionInfo && unionInfo.discriminator !== field) {
-      console.warn(
-        `FormSwitch: Field "${field}" doesn't match the discriminator "${unionInfo.discriminator}" in your discriminated union schema. ` +
-          `Consider using field="${unionInfo.discriminator}" to match your schema.`
-      );
-    }
-  };
-
-  // Handle schema-driven API
-  if ("field" in props && "unionOptions" in props) {
-    const { field, unionOptions, discriminatorValue, renderCase, children } =
-      props;
-    const ctx = useFormContext();
-    const formApi = ctx?.form;
-
-    // Read current discriminant value
-    let current: DiscriminatorPrimitive | undefined | null = discriminatorValue;
-    if (!current) {
-      const slice = useField(field);
-      current = slice.value as any;
-    }
-
-    // If the discriminator hasn't been set yet, don't attempt to render a branch.
-    if (current == null) return null;
-
-    // If unionOptions provided, auto-generate cases
-    if (unionOptions && typeof unionOptions === "object") {
-      const fields = unionOptions[String(current)] || [];
-      if (renderCase) {
-        return renderCase(current, fields, formApi);
-      }
-      // Default rendering
-      return (
-        <div className="el-form-array">
-          {fields.map((fieldConfig: AutoFormFieldConfig) => {
-            const fieldProps = formApi.register(fieldConfig.name);
-            const error = formApi.formState.errors[fieldConfig.name];
-            const touched = formApi.formState.touched[fieldConfig.name];
-
-            const fieldValue =
-              "checked" in fieldProps
-                ? fieldProps.checked
-                : "value" in fieldProps
-                ? fieldProps.value
-                : undefined;
-
-            // Simple default field rendering (can be enhanced)
-            return (
-              <div key={fieldConfig.name} className="el-form-field">
-                <label className="el-form-label">
-                  {fieldConfig.label || fieldConfig.name}
-                </label>
-                <input
-                  type={fieldConfig.type || "text"}
-                  value={fieldValue || ""}
-                  onChange={fieldProps.onChange}
-                  onBlur={fieldProps.onBlur}
-                  placeholder={fieldConfig.placeholder}
-                  className={cx(
-                    "el-form-input",
-                    error && touched && "el-form-input-error"
-                  )}
-                />
-                {error && touched && (
-                  <div className="el-form-error-message">
-                    ⚠️ {String(error)}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      );
-    }
-
-    // Fall back to children if no unionOptions
-    return <>{children}</>;
   }
+}
 
-  // Handle field prop with context-based unionOptions
-  if (
-    "field" in props &&
-    !("unionOptions" in props) &&
-    discriminatedUnionContext?.unionMetadata
-  ) {
-    const { field, children } = props;
-    const ctx = useFormContext();
-    const formApi = ctx?.form;
-
-    // Validate field matches discriminator
-    validateDiscriminatedUnionField(field);
-    const { unionMetadata } = discriminatedUnionContext;
-
-    // Read current discriminant value
-    const slice = useField(field);
-    const current = slice.value as any;
-
-    // If the discriminator hasn't been set yet, don't attempt to render a branch.
-    if (current == null) return null;
-
-    // Use unionOptions from context
-    const fields = unionMetadata.unionOptions[String(current)] || [];
-    if (fields.length > 0) {
-      // Auto-render fields from schema
-      return (
-        <div className="el-form-array">
-          {fields.map((fieldConfig: AutoFormFieldConfig) => {
-            const fieldProps = formApi.register(fieldConfig.name);
-            const error = formApi.formState.errors[fieldConfig.name];
-            const touched = formApi.formState.touched[fieldConfig.name];
-
-            const fieldValue =
-              "checked" in fieldProps
-                ? fieldProps.checked
-                : "value" in fieldProps
-                ? fieldProps.value
-                : undefined;
-
-            return (
-              <div key={fieldConfig.name} className="el-form-field">
-                <label className="el-form-label">
-                  {fieldConfig.label || fieldConfig.name}
-                </label>
-                <input
-                  type={fieldConfig.type || "text"}
-                  value={fieldValue || ""}
-                  onChange={fieldProps.onChange}
-                  onBlur={fieldProps.onBlur}
-                  placeholder={fieldConfig.placeholder}
-                  className={cx(
-                    "el-form-input",
-                    error && touched && "el-form-input-error"
-                  )}
-                />
-                {error && touched && (
-                  <div className="el-form-error-message">
-                    ⚠️ {String(error)}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      );
-    }
-
-    // Fall back to children
-    return <>{children}</>;
-  }
-
-  // Handle field prop with manual children (backwards compatibility)
-  if ("field" in props && !("unionOptions" in props)) {
-    const { field, children } = props;
-    const ctx = useFormContext();
-    const formApi = ctx?.form;
-
-    // Validate field matches discriminator
-    validateDiscriminatedUnionField(field);
-
-    // Read current discriminant value
-    const slice = useField(field);
-    const current = slice.value as any;
-
-    // If the discriminator hasn't been set yet, don't attempt to render a branch.
-    if (current == null) return null;
-
-    const childrenArray = React.Children.toArray(children);
-
-    // Detect duplicate case values at runtime for developer feedback
+function renderMatchingCase(
+  children: React.ReactNode,
+  current: DiscriminatorPrimitive,
+  form: UseFormReturn<any> | undefined,
+  warnDuplicates = false
+) {
+  const childrenArray = React.Children.toArray(children);
+  if (warnDuplicates) {
     const seen = new Set<DiscriminatorPrimitive>();
     for (const child of childrenArray) {
       if (!React.isValidElement(child)) continue;
-      const val = (child as any).props?.value as DiscriminatorPrimitive;
-      if (val === undefined) continue;
-      if (seen.has(val)) {
-        // eslint-disable-next-line no-console
-        console.warn(
-          "FormSwitch: duplicate case value detected:",
-          val,
-          "— ensure case values are unique."
-        );
-      }
-      seen.add(val);
+      const value = (child as any).props?.value as DiscriminatorPrimitive;
+      if (value === undefined) continue;
+      if (seen.has(value)) console.warn("FormSwitch: duplicate case value detected:", value, "— ensure case values are unique.");
+      seen.add(value);
     }
-
-    // Type guard for FormCase elements
-    const isFormCaseElement = (
-      el: unknown
-    ): el is React.ReactElement<{
-      value: DiscriminatorPrimitive;
-      children: (form: UseFormReturn<any>) => React.ReactNode;
-    }> => {
-      if (!React.isValidElement(el)) return false;
-      const props: any = el.props;
-      return (
-        props &&
-        ["string", "number", "boolean"].includes(typeof props.value) &&
-        typeof props.children === "function"
-      );
-    };
-
-    for (const child of childrenArray) {
-      if (!isFormCaseElement(child)) continue;
-      if ((child.props as any).value === current) {
-        return child.props.children(formApi as UseFormReturn<any>);
-      }
-    }
-
-    return null;
   }
-
-  // Back-compat branch: on + form, no narrowing
-  const { on, form, children } = props;
-  if (on !== undefined) {
-    console.warn(
-      "FormSwitch: 'form' and 'on' props are deprecated; use the 'field' prop for type-safe narrowing."
-    );
-  }
-
-  const current: DiscriminatorPrimitive | undefined | null = on as any;
-  if (current == null) return null;
-  const formApi =
-    (form as UseFormReturn<any> | undefined) ?? useFormContext()?.form;
-
-  const childrenArray = React.Children.toArray(children);
-  function isFormCaseElementCompat(el: unknown): el is React.ReactElement<{
-    value: DiscriminatorPrimitive;
-    children: (form: UseFormReturn<any>) => React.ReactNode;
-  }> {
-    if (!React.isValidElement(el)) return false;
-    const props: any = el.props;
-    return (
-      props &&
-      ["string", "number", "boolean"].includes(typeof props.value) &&
-      typeof props.children === "function"
-    );
-  }
-
   for (const child of childrenArray) {
-    if (!isFormCaseElementCompat(child)) continue;
-    if (child.props.value === current) {
-      return child.props.children(formApi as UseFormReturn<any>);
+    if (!React.isValidElement(child)) continue;
+    const childProps: any = child.props;
+    if (
+      childProps &&
+      ["string", "number", "boolean"].includes(typeof childProps.value) &&
+      typeof childProps.children === "function" &&
+      childProps.value === current
+    ) {
+      return childProps.children(form as UseFormReturn<any>);
     }
   }
-
   return null;
+}
+
+const GeneratedFormSwitch = ({ field, unionOptions, discriminatorValue, renderCase, children }: InternalFormSwitchProps & { field: string }) => {
+  const formApi = useFormContext().form;
+  const stored = useField(field);
+  const current: DiscriminatorPrimitive | undefined | null = discriminatorValue ?? stored.value;
+  if (current == null) return null;
+  if (unionOptions && typeof unionOptions === "object") {
+    const fields = unionOptions[String(current)] || [];
+    if (renderCase) return renderCase(current, fields, formApi);
+    return <div className="el-form-array">{fields.map((config: AutoFormFieldConfig) => <BranchField key={config.name} field={config} />)}</div>;
+  }
+  return <>{children}</>;
 };
 
-// Memoized FormSwitch component with custom comparison
-const MemoizedFormSwitch = React.memo(
-  FormSwitchImpl,
-  (prevProps, nextProps) => {
-    // Custom comparison function to prevent unnecessary rerenders
-    // Only re-render if relevant props change
+const ContextGeneratedFormSwitch = ({ field, children, discriminatedUnionContext }: InternalFormSwitchProps & { field: string; discriminatedUnionContext: NonNullable<ReturnType<typeof useDiscriminatedUnionContext>> }) => {
+  validateDiscriminatedUnionField(discriminatedUnionContext, field);
+  const current = useField(field).value as DiscriminatorPrimitive | undefined | null;
+  if (current == null) return null;
+  const fields = discriminatedUnionContext.unionMetadata!.unionOptions[String(current)] || [];
+  return fields.length > 0
+    ? <div className="el-form-array">{fields.map((config: AutoFormFieldConfig) => <BranchField key={config.name} field={config} />)}</div>
+    : <>{children}</>;
+};
 
-    // For schema-driven API
-    if ("field" in prevProps && "field" in nextProps) {
-      // Compare field name
-      if (prevProps.field !== nextProps.field) return false;
+const AnchoredFormSwitch = ({ field, children, discriminatedUnionContext }: InternalFormSwitchProps & { field: string; discriminatedUnionContext: ReturnType<typeof useDiscriminatedUnionContext> }) => {
+  const formApi = useFormContext().form;
+  validateDiscriminatedUnionField(discriminatedUnionContext, field);
+  const current = useField(field).value as DiscriminatorPrimitive | undefined | null;
+  return current == null ? null : <>{renderMatchingCase(children, current, formApi, true)}</>;
+};
 
-      // Compare unionOptions if both have it
-      if ("unionOptions" in prevProps && "unionOptions" in nextProps) {
-        if (prevProps.unionOptions !== nextProps.unionOptions) return false;
-      }
+function LegacyContextFormSwitch({ on, children }: { on: DiscriminatorPrimitive; children?: React.ReactNode }) {
+  const { form } = useFormContext();
+  return <>{renderMatchingCase(children, on, form)}</>;
+}
 
-      // Compare discriminatorValue if both have it
-      if (
-        "discriminatorValue" in prevProps &&
-        "discriminatorValue" in nextProps
-      ) {
-        if (prevProps.discriminatorValue !== nextProps.discriminatorValue)
-          return false;
-      }
+// Each mode subscribes in its own component so switching props keeps hook order stable.
+const FormSwitchImpl = (props: InternalFormSwitchProps) => {
+  const discriminatedUnionContext = useDiscriminatedUnionContext();
 
-      // Compare renderCase function reference
-      if (prevProps.renderCase !== nextProps.renderCase) return false;
-
-      // Compare children
-      if (prevProps.children !== nextProps.children) return false;
-
-      return true; // No changes, don't re-render
+  if (props.schema !== undefined) {
+    const unionInfo = getDiscriminatedUnionInfo(props.schema);
+    if (!unionInfo) {
+      console.warn("FormSwitch: Provided schema is not a discriminated union");
+      return <>{props.children}</>;
     }
-
-    // For back-compat API
-    if ("on" in prevProps && "on" in nextProps) {
-      if (prevProps.on !== nextProps.on) return false;
-      if (prevProps.form !== nextProps.form) return false;
-      if (prevProps.children !== nextProps.children) return false;
-      return true; // No changes, don't re-render
-    }
-
-    // Different prop patterns, re-render
-    return false;
+    return <SchemaFormSwitch field={props.field} unionInfo={unionInfo}>{props.children}</SchemaFormSwitch>;
   }
-);
 
-// Export the memoized component
-export const FormSwitch = MemoizedFormSwitch;
+  if (props.field !== undefined && "unionOptions" in props) return <GeneratedFormSwitch {...props} field={props.field} />;
+  if (props.field !== undefined && discriminatedUnionContext?.unionMetadata) {
+    return <ContextGeneratedFormSwitch {...props} field={props.field} discriminatedUnionContext={discriminatedUnionContext} />;
+  }
+  if (props.field !== undefined) return <AnchoredFormSwitch {...props} field={props.field} discriminatedUnionContext={discriminatedUnionContext} />;
+  if (props.on !== undefined) {
+    console.warn("FormSwitch: 'form' and 'on' props are deprecated; use the 'field' prop for type-safe narrowing.");
+  }
+  if (props.on == null) return null;
+  if (props.form) return <>{renderMatchingCase(props.children, props.on, props.form)}</>;
+  return <LegacyContextFormSwitch on={props.on}>{props.children}</LegacyContextFormSwitch>;
+};
+
+export const FormSwitch = React.memo(FormSwitchImpl);
