@@ -33,4 +33,4 @@ export type {
 } from "./types";
 export type { Path, PathValue, RegisterReturn } from "./types/path";
 
-export type { FormSchema } from "./utils/submissionSchema";
+export type { FormSchema, StandardFormSchema } from "./utils/submissionSchema";

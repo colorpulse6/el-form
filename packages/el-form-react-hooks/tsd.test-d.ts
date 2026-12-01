@@ -1,6 +1,8 @@
 import { expectAssignable, expectNotAssignable, expectError, expectType } from "tsd";
 import type { ComponentProps, FormEvent } from "react";
 import { z } from "zod";
+import * as v from "valibot";
+import * as yup from "yup";
 import {
   FormProvider,
   type FormErrors,
@@ -63,6 +65,18 @@ import {
   // valid paths typed correctly
   expectType<string>(form.register("email").value);
   expectType<string>(form.register("user.name").value);
+
+  // trigger accepts top-level and nested dot paths, but not misspellings.
+  expectType<Promise<boolean>>(form.trigger("user.name"));
+  expectType<Promise<boolean>>(form.trigger(["email", "user.name"]));
+  expectError(form.trigger("user.nonexistent"));
+
+  type NumericKey = { 0: string; nested: { label: string } };
+  const numericForm = useForm<NumericKey>({ defaultValues: { 0: "", nested: { label: "" } } });
+  expectType<Promise<boolean>>(numericForm.trigger(0));
+  const genericKey = <T extends Record<string, any>, K extends keyof T>(form: UseFormReturn<T>, key: K) =>
+    form.trigger(key);
+  expectType<Promise<boolean>>(genericKey(numericForm, 0));
 
   // setValue rejects unknown path
   expectError(form.setValue("nope", "x"));
@@ -276,6 +290,33 @@ import {
     });
     form.handleSubmit((data) => expectType<Raw>(data));
   }
+}
+
+{
+  // An explicitly selected Standard Schema can expose a separate editable
+  // input and parsed output. Valibot publishes both through ~standard.types.
+  const schema = v.object({
+    quantity: v.pipe(v.string(), v.transform(Number)),
+  });
+  const form = useForm({
+    schema,
+    defaultValues: { quantity: "2" },
+  });
+
+  expectType<string>(form.register("quantity").value);
+  form.handleSubmit((data) => {
+    expectType<{ quantity: number }>(data);
+  });
+  expectError(form.setValue("quantity", 2));
+}
+
+{
+  // Yup publishes its own actual Standard Schema input/output declarations.
+  // Its object shape here has the same input and output type.
+  const schema = yup.object({ quantity: yup.number().required() });
+  const form = useForm({ schema, defaultValues: { quantity: 2 } });
+  expectType<number>(form.register("quantity").value);
+  form.handleSubmit((data) => expectType<{ quantity: number }>(data));
 }
 
 {

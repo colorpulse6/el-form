@@ -30,6 +30,7 @@
     "release:version": "pnpm changeset:version && git add . && git commit -m 'chore: version packages'",
     "release:full": "pnpm release:version && pnpm release && git push origin main",
     "release:interactive": "./scripts/release.sh",
+    "test:standard-consumer": "node scripts/test-standard-schema-consumer.mjs",
     "test:query-consumer": "node scripts/test-query-consumer.mjs",
     "test:coverage": "node scripts/test-coverage.mjs",
     "test:sensitivity": "node scripts/check-regression-sensitivity.mjs"

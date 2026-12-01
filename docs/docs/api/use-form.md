@@ -15,7 +15,7 @@ The `useForm` hook is the core of El Form, providing comprehensive form state ma
 
 ## Function Signature
 
-With a Zod schema, the hook infers the editable input and the parsed output. A form with no schema uses one type for both.
+With a Zod or Standard Schema v1 schema, the hook can infer the editable input and the parsed output. A form with no schema uses one type for both.
 
 ```tsx
 const schema = z.object({
@@ -35,7 +35,7 @@ You can also declare both types with `useForm<z.input<typeof schema>, z.output<t
 
 | Option | Accepts |
 | --- | --- |
-| `schema` | A Zod schema with object input. Its output can be any type. |
+| `schema` | A Zod or Standard Schema v1 schema with object input. Its output can be any type. |
 | `defaultValues`, `values` | Partial input values. |
 | `validators`, `fieldValidators`, `fileValidators` | Form, field and file validation rules. |
 | `onSubmit` | A function receiving the output, optionally returning a promise. |
@@ -47,6 +47,25 @@ You can also declare both types with `useForm<z.input<typeof schema>, z.output<t
 The selected schema parses one submission. `handleSubmit(onValid)`, the configured `onSubmit`, and the `data` of a successful `await submitAsync()` receive its output. The fields, `watch()`, snapshots, and other validation rules retain the editable input. A parse failure blocks the callback and exposes errors by input path. Root issues use `errors.form`. Nested issues use a flat key such as `errors["items.0.name"]`. Both are optional strings in the public `FormErrors<T>` type. Async transforms and refinements are awaited.
 
 Set `schema` explicitly when you have multiple schemas. For a form configured only with `validators`, El Form selects the first Zod schema in this order: `onSubmit`, `onSubmitAsync`, `onChange`, `onBlur`, `onChangeAsync`, `onBlurAsync`. Other configured rules still gate submission. Choose `mode: "onChange"` or `mode: "onBlur"` for live checks with an explicit schema. Use `trigger("field")` to check one field on demand.
+
+#### Standard Schema parsed output
+
+Yup, Valibot, and other [Standard Schema v1](https://standardschema.dev) implementations can be selected explicitly when their parsed output should reach the submit callback. El Form awaits `~standard.validate`, maps its issue paths to `FormErrors`, and passes its `value` through unchanged.
+
+```tsx
+import * as v from "valibot";
+
+const schema = v.object({
+  seats: v.pipe(v.string(), v.transform(Number)),
+});
+
+const form = useForm({ schema, defaultValues: { seats: "2" } });
+form.handleSubmit(({ seats }) => console.log(seats.toFixed(0))); // number
+```
+
+Yup and Valibot under `validators` check the editable input. Select them with `schema` to submit their parsed output. AutoForm reads Zod's field metadata to generate controls.
+
+Use dot paths for nested checks: `await form.trigger("payment.amount")`. Arrays use a numeric segment such as `await form.trigger("items.0.name")`.
 
 #### defaultValues
 

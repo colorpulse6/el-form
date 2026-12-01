@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import type { ValidatorConfig } from "el-form-core";
 import {
   submissionSchema,
-  type FormSchema,
+  type SubmissionSchema,
   type ValidatorSchema,
 } from "./utils/submissionSchema";
 import type { Path, PathValue, RegisterReturn } from "./types/path";
@@ -42,7 +42,7 @@ type NoInferValue<T> = [T][T extends any ? 0 : never];
 
 export function useForm<Input extends Record<string, any>, Output>(
   options: UseFormOptions<NoInferValue<Input>, NoInferValue<Output>> & {
-    schema: FormSchema<Input, Output>;
+    schema: SubmissionSchema<Input, Output>;
   }
 ): UseFormReturn<Input, Output>;
 export function useForm<Rules>(
@@ -64,7 +64,7 @@ export function useForm<T extends Record<string, any>>(
 ): UseFormReturn<T>;
 export function useForm<T extends Record<string, any>, Output = T>(
   options: UseFormBaseOptions<T, Output> & {
-    schema?: FormSchema<T, Output>;
+    schema?: SubmissionSchema<T, Output>;
   }
 ): UseFormReturn<T, Output> {
   const {

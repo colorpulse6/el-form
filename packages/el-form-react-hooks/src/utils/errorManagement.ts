@@ -1,5 +1,9 @@
 import { FormState, UseFormReturn } from "../types";
 import { ValidationManager } from "./validation";
+import { getNestedValue } from "el-form-core";
+import type { Path } from "../types/path";
+
+type TriggerName<T extends Record<string, any>> = keyof T | Path<T>;
 
 /**
  * Error management utilities
@@ -29,6 +33,12 @@ export function createErrorManagementManager<T extends Record<string, any>>(
   // Default to pass-through so directly-constructed test managers are unaffected.
   const run =
     options.runValidating ?? (<R,>(fn: () => Promise<R>) => fn());
+  const triggerValue = (name: TriggerName<T>) => {
+    if (Object.prototype.hasOwnProperty.call(formState.values, name)) {
+      return formState.values[name as keyof T];
+    }
+    return typeof name === "string" ? getNestedValue(formState.values, name) : undefined;
+  };
 
   return {
     // Clear errors
@@ -56,10 +66,10 @@ export function createErrorManagementManager<T extends Record<string, any>>(
     },
 
     // Manual validation trigger
-    trigger: ((nameOrNames?: keyof T | (keyof T)[]) =>
+    trigger: ((nameOrNames?: TriggerName<T> | TriggerName<T>[]) =>
       run(async () => {
       // Validate all fields
-      if (!nameOrNames) {
+      if (nameOrNames === undefined) {
         const { isValid, errors } = await validationManager.validateForm(
           formState.values
         );
@@ -90,9 +100,11 @@ export function createErrorManagementManager<T extends Record<string, any>>(
       if (Array.isArray(nameOrNames)) {
         const results = await Promise.all(
           nameOrNames.map(async (name) => {
+            const fieldName = name as keyof T;
+            const fieldValue = triggerValue(name);
             const r = await validationManager.validateField(
-              name,
-              formState.values[name],
+              fieldName,
+              fieldValue,
               formState.values,
               "onSubmit"
             );
@@ -102,8 +114,8 @@ export function createErrorManagementManager<T extends Record<string, any>>(
               const asyncErrors = { ...r.errors };
               for (const ev of ["onChange", "onBlur", "onSubmit"] as const) {
                 const asyncR = await validationManager.validateFieldAsync(
-                  name,
-                  formState.values[name],
+                  fieldName,
+                  fieldValue,
                   formState.values,
                   ev
                 );
@@ -141,9 +153,11 @@ export function createErrorManagementManager<T extends Record<string, any>>(
       }
 
       // Validate single field
+      const fieldName = nameOrNames as keyof T;
+      const fieldValue = triggerValue(nameOrNames);
       const result = await validationManager.validateField(
-        nameOrNames,
-        formState.values[nameOrNames],
+        fieldName,
+        fieldValue,
         formState.values,
         "onSubmit"
       );
@@ -154,8 +168,8 @@ export function createErrorManagementManager<T extends Record<string, any>>(
       if (finalValid) {
         for (const ev of ["onChange", "onBlur", "onSubmit"] as const) {
           const asyncResult = await validationManager.validateFieldAsync(
-            nameOrNames,
-            formState.values[nameOrNames],
+            fieldName,
+            fieldValue,
             formState.values,
             ev
           );

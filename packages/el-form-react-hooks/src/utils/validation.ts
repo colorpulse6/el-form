@@ -3,7 +3,7 @@ import {
   ValidatorConfig,
   ValidatorEvent,
 } from "el-form-core";
-import { parseSubmission, type FormSchema } from "./submissionSchema";
+import { parseSubmission, type SubmissionSchema } from "./submissionSchema";
 import type { FormErrors } from "../types/errors";
 
 /**
@@ -66,8 +66,8 @@ export interface ValidationManagerOptions<T extends Record<string, any>, Output 
   mode: "onChange" | "onBlur" | "onSubmit" | "all" | "onTouched";
   validateOn?: "onChange" | "onBlur" | "onSubmit" | "manual";
   reValidateMode?: "onChange" | "onBlur" | "onSubmit";
-  schema?: FormSchema<T, Output>;
-  outputSchema?: FormSchema<T, Output>;
+  schema?: SubmissionSchema<T, Output>;
+  outputSchema?: SubmissionSchema<T, Output>;
 }
 
 /**

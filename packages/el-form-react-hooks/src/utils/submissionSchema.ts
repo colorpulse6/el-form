@@ -16,6 +16,69 @@ export interface FormSchema<Input extends Record<string, any>, Output> {
   >;
 }
 
+/**
+ * The Standard Schema v1 contract used for an explicitly selected submission
+ * parser. Unlike a validator rule, this contract can carry a distinct output.
+ */
+export interface StandardFormSchema<Input extends Record<string, any>, Output> {
+  readonly "~standard": {
+    readonly validate: (value: unknown) =>
+      | StandardSchemaResult<Output>
+      | PromiseLike<StandardSchemaResult<Output>>;
+    readonly types?: {
+      readonly input: Input;
+      readonly output: Output;
+    };
+  };
+}
+
+interface StandardSchemaIssue {
+  readonly message: string;
+  readonly path?: readonly (PropertyKey | { readonly key: PropertyKey })[];
+}
+
+type StandardSchemaResult<Output> =
+  | { readonly value: Output; readonly issues?: undefined }
+  | { readonly issues: readonly StandardSchemaIssue[]; readonly value?: unknown };
+
+function isPropertyKey(value: unknown): value is PropertyKey {
+  return typeof value === "string" || typeof value === "number" || typeof value === "symbol";
+}
+
+function standardIssueErrors<Input extends Record<string, any>>(
+  issues: unknown
+): FormErrors<Input> {
+  if (!Array.isArray(issues) || issues.length === 0) {
+    return { form: "Standard Schema returned malformed issues" } as FormErrors<Input>;
+  }
+
+  const errors: Record<string, string> = Object.create(null);
+  for (const issue of issues) {
+    if (!issue || typeof issue !== "object" || typeof (issue as StandardSchemaIssue).message !== "string") {
+      return { form: "Standard Schema returned malformed issues" } as FormErrors<Input>;
+    }
+    const path = (issue as StandardSchemaIssue).path;
+    if (path !== undefined && !Array.isArray(path)) {
+      return { form: "Standard Schema returned malformed issues" } as FormErrors<Input>;
+    }
+    const key = path?.map(part => {
+      if (isPropertyKey(part)) return String(part);
+      if (!part || typeof part !== "object" || !isPropertyKey(part.key)) return undefined;
+      return String(part.key);
+    });
+    if (key?.some(part => part === undefined)) {
+      return { form: "Standard Schema returned malformed issues" } as FormErrors<Input>;
+    }
+    errors[key?.join(".") || "form"] ??= (issue as StandardSchemaIssue).message;
+  }
+  return errors as FormErrors<Input>;
+}
+
+/** A schema that parses the editable input into the value supplied on submit. */
+export type SubmissionSchema<Input extends Record<string, any>, Output> =
+  | FormSchema<Input, Output>
+  | StandardFormSchema<Input, Output>;
+
 type AnyFormSchema = FormSchema<Record<string, any>, unknown>;
 
 // The explicit schema wins. Otherwise prefer a submit rule to an editing rule.
@@ -75,9 +138,9 @@ export type LegacyValidatorConfig<Input extends Record<string, any>> = Omit<
 };
 
 export function submissionSchema<Input extends Record<string, any>, Output>(
-  explicit: FormSchema<Input, Output> | undefined,
+  explicit: SubmissionSchema<Input, Output> | undefined,
   validators: ValidatorConfig
-): FormSchema<Input, Output> | undefined {
+): SubmissionSchema<Input, Output> | undefined {
   if (explicit) return explicit;
   for (const key of ruleOrder) {
     const rule = validators[key];
@@ -90,17 +153,32 @@ export type SubmissionResult<Input extends Record<string, any>, Output> =
   | { success: false; errors: FormErrors<Input> };
 
 export async function parseSubmission<Input extends Record<string, any>, Output>(
-  schema: FormSchema<Input, Output>, values: Partial<Input>
+  schema: SubmissionSchema<Input, Output>, values: Partial<Input>
 ): Promise<SubmissionResult<Input, Output>> {
   try {
-    const result = await schema.safeParseAsync(values);
-    if (result.success) return { success: true, data: result.data };
-    const errors: Record<string, string> = Object.create(null);
-    for (const issue of result.error.issues) {
-      const key = issue.path.map(String).join(".") || "form";
-      errors[key] ??= issue.message;
+    if ("safeParseAsync" in schema) {
+      const result = await schema.safeParseAsync(values);
+      if (result.success) return { success: true, data: result.data };
+      const errors: Record<string, string> = Object.create(null);
+      for (const issue of result.error.issues) {
+        const key = issue.path.map(String).join(".") || "form";
+        errors[key] ??= issue.message;
+      }
+      return { success: false, errors: errors as FormErrors<Input> };
     }
-    return { success: false, errors: errors as FormErrors<Input> };
+
+    const result = await schema["~standard"].validate(values);
+    // Valibot may retain a partial value alongside issues. Any defined issues
+    // property is a failure; malformed issue data must not become a callback.
+    if (result.issues !== undefined) {
+      return { success: false, errors: standardIssueErrors<Input>(result.issues) };
+    }
+    // Do not truth-test the output: false, null, zero and undefined are all
+    // valid parsed values when the result owns the Standard Schema value key.
+    if (Object.prototype.hasOwnProperty.call(result, "value")) {
+      return { success: true, data: result.value as Output };
+    }
+    return { success: false, errors: { form: "Standard Schema returned neither value nor issues" } as FormErrors<Input> };
   } catch (error) {
     // A rejected async transform still belongs to the failed validation path.
     const errors: FormErrors<Input> = {};

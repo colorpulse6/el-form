@@ -1,5 +1,5 @@
 import type {
-  FormSchema,
+  SubmissionSchema,
   LegacyValidatorConfig,
   SubmissionResult,
 } from "./utils/submissionSchema";
@@ -89,7 +89,7 @@ export type UseFormBaseOptions<
 };
 
 type WithSchema<T extends Record<string, any>, Output> =
-  UseFormBaseOptions<T, Output> & { schema: FormSchema<T, Output> };
+  UseFormBaseOptions<T, Output> & { schema: SubmissionSchema<T, Output> };
 type WithoutSchema<T extends Record<string, any>> =
   UseFormBaseOptions<T, T, LegacyValidatorConfig<T>> & { schema?: undefined };
 
@@ -177,8 +177,8 @@ export interface UseFormReturn<T extends Record<string, any>, Output = T> {
   // Validation control
   trigger: {
     (): Promise<boolean>; // Validate all
-    <Name extends keyof T>(name: Name): Promise<boolean>; // Validate specific field
-    <Names extends keyof T>(names: Names[]): Promise<boolean>; // Validate multiple fields
+    <Name extends keyof T | Path<T>>(name: Name): Promise<boolean>; // Validate specific field
+    <Name extends keyof T | Path<T>>(names: Name[]): Promise<boolean>; // Validate multiple fields
   };
   clearErrors: (name?: keyof T) => void;
   setError: <Name extends keyof T>(name: Name, error: string) => void;
