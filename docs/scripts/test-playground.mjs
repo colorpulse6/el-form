@@ -91,6 +91,18 @@ async function checkPlayground(width, height) {
       assert.equal(selectedCode, true, "the complete generated code must remain selectable");
     }
 
+    await page.getByText("Submission test", { exact: true }).click();
+    const verification = page.getByLabel("Generated submission test");
+    await verification.filter({ hasText: 'from "./GeneratedForm"' }).waitFor();
+    assert.match(await verification.innerText(), /session/);
+    await page.getByRole("button", { name: "Copy test" }).click();
+    if (name === "chromium") {
+      await page.getByRole("button", { name: "Test copied", exact: true }).waitFor();
+      assert.ok(await verification.evaluate(async source => (await navigator.clipboard.readText()) === source.textContent));
+    } else {
+      await page.getByRole("status").filter({ hasText: "Select the test and copy it manually" }).waitFor();
+    }
+
     await page.goBack();
     await heading.filter({ hasText: "Schema transforms" }).waitFor();
     await page.goForward();

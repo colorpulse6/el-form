@@ -4,6 +4,7 @@ import {
   SCAFFOLD_THEMES,
   fieldsToJsonSchema,
   scaffoldForm,
+  scaffoldVerification,
   validateFields,
   type FieldSpec,
   type FieldSpecIssue,
@@ -56,7 +57,8 @@ export function AgentPlayground() {
   const [source, setSource] = useState(DEFAULT_FIELDS);
   const [api, setApi] = useState<ScaffoldApi>("autoform");
   const [theme, setTheme] = useState<ScaffoldTheme>("dark");
-  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const [testOpen, setTestOpen] = useState(false);
+  const [feedback, setFeedback] = useState<{ target: "code" | "test"; copied: boolean }>();
   const copyAttempt = useRef(0);
   const apiId = instanceId + "-api";
   const themeId = instanceId + "-theme";
@@ -72,9 +74,12 @@ export function AgentPlayground() {
     };
   }, [api, result, theme]);
 
+  const verification = useMemo(() => testOpen && !result.issues.length
+    ? scaffoldVerification(result.fields, api) : undefined, [api, result, testOpen]);
+
   const clearCopyStatus = () => {
     copyAttempt.current += 1;
-    setCopyStatus("idle");
+    setFeedback(undefined);
   };
 
   const reset = () => {
@@ -84,20 +89,17 @@ export function AgentPlayground() {
     clearCopyStatus();
   };
 
-  const copyCode = async () => {
-    const attempt = copyAttempt.current + 1;
-    copyAttempt.current = attempt;
-    if (!generated || !navigator.clipboard?.writeText) {
-      setCopyStatus("failed");
-      return;
-    }
+  const copySource = async (source: string, target: "code" | "test") => {
+    const attempt = ++copyAttempt.current;
     try {
-      await navigator.clipboard.writeText(generated.code);
-      if (copyAttempt.current === attempt) setCopyStatus("copied");
+      await navigator.clipboard.writeText(source);
+      if (copyAttempt.current === attempt) setFeedback({ target, copied: true });
     } catch {
-      if (copyAttempt.current === attempt) setCopyStatus("failed");
+      if (copyAttempt.current === attempt) setFeedback({ target, copied: false });
     }
   };
+
+  const copyFailed = (target: "code" | "test") => feedback?.target === target && !feedback.copied;
 
   return (
     <PlaygroundFieldset className={styles.playground} aria-labelledby={instanceId + "-title"}>
@@ -170,15 +172,28 @@ export function AgentPlayground() {
               <p className={styles.eyebrow}>Generated TSX</p>
               <h3>{api === "autoform" ? "AutoForm" + (theme === "default" ? "" : " · " + theme) : "useForm"}</h3>
             </div>
-            <button type="button" className="button button--secondary button--sm" onClick={copyCode}>
-              {copyStatus === "copied" ? "Copied" : "Copy TSX"}
+            <button type="button" className="button button--secondary button--sm" onClick={() => void copySource(generated.code, "code")}>
+              {feedback?.target === "code" && feedback.copied ? "Copied" : "Copy TSX"}
             </button>
           </div>
-          {copyStatus === "failed" && <p className={styles.copyError} role="status">Copy is unavailable in this browser. Select the code and copy it manually.</p>}
+          {copyFailed("code") && <p className={styles.copyError} role="status">Copy is unavailable in this browser. Select the code and copy it manually.</p>}
           <pre className={styles.code} aria-label="Generated TypeScript component"><code>{generated.code}</code></pre>
           <details className={styles.schema}>
             <summary>Input JSON Schema</summary>
             <pre aria-label="Generated input JSON Schema"><code>{JSON.stringify(generated.schema, null, 2)}</code></pre>
+          </details>
+          <details className={styles.schema} onToggle={event => setTestOpen(event.currentTarget.open)}>
+            <summary>Submission test</summary>
+            {verification && (
+              <>
+                <p>Save as <code>{verification.testFileName}</code> beside <code>{verification.moduleFileName}</code>. Run it with Vitest and React Testing Library.</p>
+                <button type="button" className="button button--secondary button--sm" onClick={() => void copySource(verification.testSource, "test")}>
+                  {feedback?.target === "test" && feedback.copied ? "Test copied" : "Copy test"}
+                </button>
+                {copyFailed("test") && <p role="status">Copy is unavailable in this browser. Select the test and copy it manually.</p>}
+                <pre className={styles.code} aria-label="Generated submission test"><code>{verification.testSource}</code></pre>
+              </>
+            )}
           </details>
         </div>
       )}

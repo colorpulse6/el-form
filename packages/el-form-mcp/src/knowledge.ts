@@ -132,7 +132,7 @@ Test a failing parse, a successful parsed save, and a refetch during editing. Se
     key: "agent-workflow",
     title: "Using El Form with AI agents",
     content: `1. Discover the installed server with tools/list. Read this workflow or request the prompt el_form_build_and_verify with a task.
-2. Call el_form_scaffold_form with {fields, api, theme}. Omit theme for useform. Read structuredContent.code and structuredContent.schema. Save the TSX in your app and pass a typed onSubmit callback.
+2. Call el_form_scaffold_form with {fields, api, theme, includeTest: true}. Omit theme for useform. In an SDK client, read response.structuredContent. Its code, schema and verification properties hold the TSX, portable schema and optional test. The text content is a fenced source preview. Save code and verification.testSource using the returned filenames and pass a typed onSubmit callback.
 3. Call el_form_validate_schema with {schema, sample}. Check valid, stage, and issues. Test a valid example and a failing example. Omit sample to check only the schema document.
 4. Send {issues} or a flat {errors} map to el_form_explain_validation_error. Follow each path, fix the value or rule, and rerun the same example.
 5. Run the consumer's TypeScript checker. Render the component, submit the invalid case, then correct it and assert the callback receives the expected parsed data.

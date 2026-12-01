@@ -32,6 +32,8 @@ pnpm test:mcp-consumer
 
 The first command exercises generated code and protocol behavior. The second compiles and runs a consumer of the locally packed React libraries across the pinned Zod versions. The third checks the installed MCP executable and its production dependencies. The [agent walkthrough](./ai-agents.md) shows a consumer-level interaction test you can adapt to your own form.
 
+To save a test with a generated form, set `includeTest: true` on `el_form_scaffold_form`. The returned verification includes the component and test filenames, a valid sample and the runnable test source. The test checks the actual submit callback in jsdom. Add your application assertion if you change the schema, controls or save behavior.
+
 ## What remains application-specific
 
 A passing form test covers the fields, inputs, package versions and environment it actually exercised. Add an application test for your own permissions, server responses, custom input components and failure messages. Test a real browser when native validity, focus order or keyboard interaction matters. Keep the field descriptions and failing samples so a regression can be replayed.

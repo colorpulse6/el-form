@@ -39,7 +39,7 @@ The executable exchanges MCP messages over standard input and output. Use the cl
 | `el_form_list_topics` | `{}` | Available topic keys and titles. |
 | `el_form_get_topic` | `{"topic":"agent-workflow"}` | Full bundled reference for that key. |
 | `el_form_search` | `{"query":"schema transforms"}` | Ranked excerpts and topic keys. |
-| `el_form_scaffold_form` | `fields`, optional `api`, AutoForm `theme` | TSX in `code`, a portable JSON `schema`, the chosen API and any theme. |
+| `el_form_scaffold_form` | `fields`, optional `api`, AutoForm `theme`, optional `includeTest` | TSX in `code`, a portable JSON `schema`, the chosen API and any theme. |
 | `el_form_validate_schema` | JSON `schema`, optional `sample` | `valid`, `stage` (schema or sample), and `issues`. |
 | `el_form_explain_validation_error` | One of `errors` or `issues` | Field paths, messages, codes and suggested repairs. |
 
@@ -52,6 +52,8 @@ Pass one to 100 fields with unique, flat names such as `email` or `deliveryDate`
 The JSON Schema describes portable input. Zod strips unknown object keys when it parses the submission. Treat a generated form as a two-stage acceptance gate. First, use `el_form_validate_schema` to check portable JSON input. Then run the exported Zod schema or rendered component to confirm the application's runtime validation and callback payload.
 
 The two stages deliberately retain their standards-based format semantics. For example, the portable checker accepts `ada@example.c` as an email while the generated Zod schema rejects it. The generated Zod schema accepts `https://bücher.example/path` while the portable JSON Schema URI checker rejects that Unicode host form. Use a punycode hostname when a sample must pass both. Check unusual email and URI boundary cases with the exported schema. A generated `useform` component uses React 18's `useId`.
+
+Set `includeTest: true` to receive a `verification` object. Save `code` under its `moduleFileName` and `verification.testSource` under its `testFileName` in the same directory. Type-check these files in your project and run the test with Vitest, jsdom and React Testing Library. The test checks the rendered callback against `validSample`. Where the scaffold supplies a rejecting case it also returns `invalidSample` for replay. If your application adds rules, add a test for the corresponding application behavior.
 
 The default API is `autoform`. The local build supports `default`, `minimal`, `dark`, `card`, `inline` and `dense`. Choose `useform` without a theme for custom input markup.
 

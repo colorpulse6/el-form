@@ -7,6 +7,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { OVERVIEW, getTopic, listTopics, searchKnowledge } from "./knowledge.js";
 import { fieldSpecInputSchema, fieldsToJsonSchema, scaffoldForm, SCAFFOLD_THEMES, type ScaffoldTheme, validateFields } from "./scaffold.js";
+import { scaffoldVerification } from "./scaffold-verification.js";
 import { explainErrors, type AgentIssue } from "./diagnostics.js";
 import { checkSchema, issuesFromAjv } from "./schema-check.js";
 
@@ -51,13 +52,14 @@ const definitions: Tool[] = [
   },
   {
     name: "el_form_scaffold_form",
-    description: "Generate a typed React component, its Zod schema and an input JSON Schema from named fields. AutoForm supports a theme preset. Pass the returned schema to el_form_validate_schema.",
+    description: "Generate a typed React component, its Zod schema and an input JSON Schema from named fields. Read response.structuredContent in SDK clients. Set includeTest for a runnable Vitest and Testing Library test. Pass the returned schema to el_form_validate_schema.",
     inputSchema: {
       type: "object",
       properties: {
         fields: fieldSpecInputSchema,
         api: { type: "string", enum: apiNames, default: "autoform" },
         theme: { type: "string", enum: themes, description: "AutoForm style preset." },
+        includeTest: { type: "boolean", default: false, description: "Include a consumer test and replayable samples." },
       },
       required: ["fields"], additionalProperties: false,
     },
@@ -66,6 +68,14 @@ const definitions: Tool[] = [
       properties: {
         api: { type: "string", enum: apiNames }, theme: { type: "string", enum: themes },
         code: { type: "string" }, schema: { type: "object" },
+        verification: {
+          type: "object",
+          properties: {
+            moduleFileName: { const: "GeneratedForm.tsx" }, testFileName: { const: "GeneratedForm.test.tsx" },
+            testSource: { type: "string" }, validSample: { type: "object" }, invalidSample: { type: "object" },
+          },
+          required: ["moduleFileName", "testFileName", "testSource", "validSample"], additionalProperties: false,
+        },
       },
       required: ["api", "code", "schema"], additionalProperties: false,
     },
@@ -173,9 +183,15 @@ function callTool(name: string, args: Record<string, unknown>): CallToolResult {
         }]);
       }
       const code = scaffoldForm(checked.fields, api, api === "autoform" ? theme : undefined);
-      const data = { api, ...(api === "autoform" ? { theme } : {}), code, schema: fieldsToJsonSchema(checked.fields) };
+      const verification = args.includeTest ? scaffoldVerification(checked.fields, api) : undefined;
+      const data = {
+        api, ...(api === "autoform" ? { theme } : {}), code, schema: fieldsToJsonSchema(checked.fields),
+        ...(verification && { verification }),
+      };
       // Keep fenced TSX as the first block for existing text-only MCP clients.
-      return result(data, "```tsx\n" + code + "\n```");
+      const component = "```tsx\n" + code + "\n```";
+      if (!verification) return result(data, component);
+      return result(data, component + "\n\n" + verification.testFileName + "\n```tsx\n" + verification.testSource + "\n```");
     }
     case "el_form_validate_schema":
       return result({ ...checkSchema(args.schema, args.sample) });
@@ -205,7 +221,8 @@ export function createServer(): Server {
     }
     const text = [
       params.arguments.task,
-      "Use el_form_get_topic with agent-workflow, then el_form_scaffold_form for the requested fields.",
+      "Use el_form_get_topic with agent-workflow, then el_form_scaffold_form with includeTest: true for the requested fields.",
+      "Read response.structuredContent for code, schema and verification. The text content is a fenced source preview.",
       "Check the returned schema against one valid and one invalid sample with el_form_validate_schema.",
       "Read the paths and messages with el_form_explain_validation_error. Apply the smallest correction and check again.",
       "Compile the generated TSX in the target application. Submit the real rendered form, assert the callback payload, and show the invalid field's message.",

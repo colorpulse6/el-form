@@ -15,9 +15,10 @@ const { renderToStaticMarkup } = fromConsumer("react-dom/server");
 require.extensions[".css"] = () => {};
 
 for (const api of ["autoform", "useform"]) {
-  const source = readFileSync(join(consumer, api + ".tsx"), "utf8");
+  const source = readFileSync(join(consumer, "generated", api, "GeneratedForm.tsx"), "utf8");
   const compiled = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
+    // Preserve ES iteration semantics for generated Unicode code-point checks.
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   });
   const entry = join(consumer, api + ".cjs");
   writeFileSync(entry, compiled.outputText);

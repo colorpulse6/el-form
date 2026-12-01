@@ -85,6 +85,15 @@ try {
   assert.equal(typeof generated.code, "string");
   assert.ok(generated.code.includes("<AutoForm"));
   assert.equal(typeof generated.schema, "object");
+  assert.equal(generated.verification, undefined);
+  const verified = await client.callTool({
+    name: "el_form_scaffold_form",
+    arguments: { fields: spec.fields, api: "autoform", theme: "minimal", includeTest: true },
+  });
+  assert.equal(verified.isError, false);
+  assert.equal(verified.structuredContent.code, generated.code);
+  assert.equal(verified.structuredContent.verification.testFileName, "GeneratedForm.test.tsx");
+  assert.deepEqual(verified.structuredContent.verification.validSample, { role: "member" });
 
   const invalid = await client.callTool({
     name: "el_form_validate_schema",

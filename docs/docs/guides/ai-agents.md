@@ -25,6 +25,7 @@ Call `el_form_scaffold_form` with this argument:
 {
   "api": "autoform",
   "theme": "dark",
+  "includeTest": true,
   "fields": [
     { "name": "email", "type": "email", "label": "Work email" },
     { "name": "role", "type": "select", "label": "Role", "options": ["owner", "member"] }
@@ -32,12 +33,26 @@ Call `el_form_scaffold_form` with this argument:
 }
 ```
 
-Save `structuredContent.code` as `InvitationForm.tsx`. It exports `schema` and `GeneratedForm`. The returned `structuredContent.schema` is a JSON Schema document for checking synthetic input. Keep it alongside the samples for the next step. Select `"api": "useform"` and omit `theme` when the project supplies its own controls.
+In an SDK client, read `response.structuredContent`. The text content contains a fenced source preview. For example, with a connected JavaScript client, the arguments above and a new component directory:
+
+```js
+import { writeFile } from "node:fs/promises";
+
+const response = await client.callTool({ name: "el_form_scaffold_form", arguments: args });
+if (response.isError || !response.structuredContent?.verification) {
+  throw new Error("Form generation failed or the server did not return a test.");
+}
+const { code, schema, verification } = response.structuredContent;
+await writeFile(verification.moduleFileName, code, { flag: "wx" });
+await writeFile(verification.testFileName, verification.testSource, { flag: "wx" });
+```
+
+The generated test imports `GeneratedForm.tsx` from the same directory. Run it with Vitest, jsdom and React Testing Library. The component exports `schema` and `GeneratedForm`. Keep the portable JSON `schema` from the tool result for the sample checks below. Select `"api": "useform"` and omit `theme` when the project supplies its own controls.
 
 In the consumer, import the packages used by the generated file. An AutoForm scaffold needs React, Zod and `el-form-react-components`. Give the generated component an application callback:
 
 ```tsx
-import { GeneratedForm, schema } from "./InvitationForm";
+import { GeneratedForm, schema } from "./GeneratedForm";
 import type { z } from "zod";
 
 type Invitation = z.output<typeof schema>;
@@ -72,7 +87,7 @@ Run the consuming project's TypeScript checker. With Vitest and React Testing Li
 ```tsx
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { GeneratedForm } from "./InvitationForm";
+import { GeneratedForm } from "./GeneratedForm";
 
 it("requires a valid email before it delivers the invitation", async () => {
   const invite = vi.fn();

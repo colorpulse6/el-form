@@ -34,11 +34,17 @@ const packageNames = [
 ];
 const react18 = {
   react: "18.3.1", reactTypes: "18.3.23", domTypes: "18.3.7", typescript: "5.2.2",
+  testingLibrary: "14.3.1",
 };
 const consumers = [
   ...["3.22.0", "3.25.76", "4.0.17"].map(zod => ({ ...react18, zod })),
-  { react: "19.3.1", reactTypes: "19.3.3", domTypes: "19.3.0", typescript: "5.9.3", zod: "4.6.7" },
+  {
+    react: "19.3.1", reactTypes: "19.3.3", domTypes: "19.3.0", typescript: "5.9.3", zod: "4.6.7",
+    // Testing Library 14 peers only React 18. Version 16 supports React 18 and 19.
+    testingLibrary: "16.3.0",
+  },
 ];
+const verificationTestTools = { jsdom: "24.1.3", vitest: "2.1.9" };
 const offline = process.argv.includes("--offline");
 const skipBuild = process.argv.includes("--skip-build");
 
@@ -99,11 +105,19 @@ async function generateConsumerForms() {
     await client.connect(transport);
     const forms = {};
     for (const api of ["autoform", "useform"]) {
-      const result = await client.callTool({ name: "el_form_scaffold_form", arguments: { fields, api } });
-      if (result.isError || typeof result.structuredContent?.code !== "string") {
+      const result = await client.callTool({ name: "el_form_scaffold_form", arguments: { fields, api, includeTest: true } });
+      const verification = result.structuredContent?.verification;
+      if (
+        result.isError
+        || typeof result.structuredContent?.code !== "string"
+        || !verification
+        || typeof verification.moduleFileName !== "string"
+        || typeof verification.testFileName !== "string"
+        || typeof verification.testSource !== "string"
+      ) {
         throw new Error("Failed to generate the " + api + " consumer fixture.");
       }
-      forms[api] = result.structuredContent.code;
+      forms[api] = { code: result.structuredContent.code, verification };
     }
     return forms;
   } finally {
@@ -135,6 +149,8 @@ function writeConsumer(versions, forms) {
       "@types/react": versions.reactTypes,
       "@types/react-dom": versions.domTypes,
       typescript: versions.typescript,
+      "@testing-library/react": versions.testingLibrary,
+      ...verificationTestTools,
     },
     pnpm: {
       overrides: localPackages,
@@ -150,10 +166,16 @@ function writeConsumer(versions, forms) {
       moduleResolution: "Bundler",
       skipLibCheck: true,
     },
-    include: ["*.tsx"],
+    include: ["*.tsx", "generated/**/*.tsx"],
   });
-  for (const [api, code] of Object.entries(forms)) {
-    writeFileSync(join(consumer, api + ".tsx"), code);
+  for (const [api, form] of Object.entries(forms)) {
+    const directory = join(consumer, "generated", api);
+    mkdirSync(directory, { recursive: true });
+    // Keep the historic runtime/SSR fixture paths intact. The verification
+    // pair lives under generated/<api>/ so both tests can import GeneratedForm.
+    writeFileSync(join(consumer, api + ".tsx"), form.code);
+    writeFileSync(join(directory, form.verification.moduleFileName), form.code);
+    writeFileSync(join(directory, form.verification.testFileName), form.verification.testSource);
   }
   writeFileSync(
     join(consumer, "index.tsx"),
@@ -161,7 +183,7 @@ function writeConsumer(versions, forms) {
 import { AutoForm as UmbrellaAutoForm, useForm as umbrellaUseForm } from "el-form-react";
 import { useForm } from "el-form-react-hooks";
 import { z } from "zod";
-import { schema as generated, GeneratedForm } from "./autoform";
+import { schema as generated, GeneratedForm } from "./generated/autoform/GeneratedForm";
 
 const validRole: z.output<typeof generated>["role"] = "owner";
 // @ts-expect-error Only the generated options are valid submit values.
@@ -278,6 +300,19 @@ console.log("runtime passed");
   );
 }
 
+function runGeneratedVerification() {
+  for (const api of ["autoform", "useform"]) {
+    run(
+      "pnpm",
+      [
+        "exec", "vitest", "run", `generated/${api}/GeneratedForm.test.tsx`,
+        "--maxWorkers=1", "--minWorkers=1",
+      ],
+      consumer
+    );
+  }
+}
+
 try {
   packPackages();
   const forms = await generateConsumerForms();
@@ -295,6 +330,7 @@ try {
       consumer
     );
     run("pnpm", ["exec", "tsc", "--noEmit", "--project", "tsconfig.json"], consumer);
+    runGeneratedVerification();
     run("node", ["runtime.mjs"], consumer);
     run("node", [join(root, "scripts", "generated-consumer-runtime.cjs"), consumer], consumer);
   }

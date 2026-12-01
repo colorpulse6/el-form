@@ -41,6 +41,21 @@ describe("AgentPlayground", () => {
     expect(screen.getByLabelText("Generated TypeScript component").textContent).not.toContain('theme="dark"');
   });
 
+  it("generates a matching submission test on demand and copies that file independently", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(React.createElement(AgentPlayground));
+    expect(screen.queryByLabelText("Generated submission test")).toBeNull();
+    fireEvent.click(screen.getByText("Submission test"));
+    const source = await screen.findByLabelText("Generated submission test");
+    expect(source.textContent).toContain('from "./GeneratedForm"');
+    expect(source.textContent).toContain("workEmail");
+    fireEvent.click(screen.getByRole("button", { name: "Copy test" }));
+    await screen.findByRole("button", { name: "Test copied" });
+    expect(writeText).toHaveBeenCalledWith(source.textContent);
+    expect(screen.getByRole("button", { name: "Copy TSX" })).toBeTruthy();
+  });
+
   it("handles a clipboard failure and resets the chosen generator settings", async () => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,

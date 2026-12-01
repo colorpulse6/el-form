@@ -52,7 +52,9 @@ Call `el_form_scaffold_form` with:
 }
 ```
 
-Save `structuredContent.code` as a TSX module and render `<GeneratedForm onSubmit={invite} />`. Pass its sibling `schema` object to `el_form_validate_schema` with `sample: {"email":"sam@example.org","role":"viewer"}`. Read the role issue, then change the sample role to `"member"` and run the check again. Typecheck and submit the rendered form in the consumer to verify application behavior.
+Request `includeTest: true` for a runnable Vitest and Testing Library test. Save the returned `code` and `verification.testSource` side by side as `GeneratedForm.tsx` and `GeneratedForm.test.tsx`. Run the test in your React project with jsdom.
+
+Render `<GeneratedForm onSubmit={invite} />`. Pass its sibling `schema` object to `el_form_validate_schema` with `sample: {"email":"sam@example.org","role":"viewer"}`. Read the role issue, then change the sample role to `"member"` and run the check again. Typecheck and submit the rendered form in the consumer to verify application behavior.
 
 Choose `"api": "useform"` for custom markup. AutoForm accepts the named presets `default`, `minimal`, `dark`, `card`, `inline` and `dense`. Checks use in-memory JSON Schema and sample data. The server returns code as text and lets the client decide what to write and execute.
 

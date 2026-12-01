@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer } from "../server.js";
+import type { ScaffoldVerification } from "../scaffold-verification.js";
 
 // End-to-end: drive the real MCP server through a client over an in-memory
 // transport, so the tool wiring (schemas, dispatch, results) is exercised.
@@ -64,6 +65,7 @@ describe("el-form-mcp server", () => {
   it("advertises and generates each built-in AutoForm preset over MCP", async () => {
     const { tools } = await client.listTools();
     const scaffold = tools.find(tool => tool.name === "el_form_scaffold_form");
+    expect(scaffold?.description).toContain("response.structuredContent");
     const themes = ["default", "minimal", "dark", "card", "inline", "dense"];
     expect(scaffold?.inputSchema.properties?.theme).toMatchObject({ enum: themes });
     for (const theme of themes) {
@@ -74,6 +76,31 @@ describe("el-form-mcp server", () => {
       expect(result.isError).toBeFalsy();
       expect(result.structuredContent).toMatchObject({ api: "autoform", theme });
     }
+  });
+
+  it("offers a replayable test on request and preserves the default response", async () => {
+    const args = { fields: [{ name: "email", type: "email" }], theme: "dense" };
+    const first = await client.callTool({ name: "el_form_scaffold_form", arguments: args });
+    expect(first.structuredContent).not.toHaveProperty("verification");
+    const withTest = await client.callTool({ name: "el_form_scaffold_form", arguments: { ...args, includeTest: true } });
+    expect(withTest.isError).toBeFalsy();
+    const { code, schema, verification } = withTest.structuredContent as {
+      code: string; schema: object; verification: ScaffoldVerification;
+    };
+    expect(first.structuredContent).toMatchObject({ code });
+    expect(verification.invalidSample).toBeDefined();
+    expect(verification.testSource).toContain("GeneratedForm");
+    expect(firstText(withTest)).toContain(verification.testSource);
+    for (const [sample, expected] of [[verification.validSample, true], [verification.invalidSample, false]] as const) {
+      const check = await client.callTool({
+        name: "el_form_validate_schema", arguments: { schema, sample },
+      });
+      expect(check.structuredContent).toMatchObject({ valid: expected });
+    }
+    const invalidOption = await client.callTool({
+      name: "el_form_scaffold_form", arguments: { ...args, includeTest: "yes" },
+    });
+    expect(invalidOption.isError).toBe(true);
   });
 
   it("el_form_get_topic flags an unknown topic", async () => {
@@ -159,6 +186,7 @@ describe("agent verification workflow", () => {
     const message = prompt.messages[0].content;
     expect(message.type === "text" && message.text).toContain("An order form");
     expect(message.type === "text" && message.text).toContain("el_form_validate_schema");
+    expect(message.type === "text" && message.text).toContain("response.structuredContent");
   });
 });
 

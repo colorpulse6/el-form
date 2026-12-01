@@ -49,7 +49,7 @@ Key facts:
 - [Editing a TanStack Query record](https://elform.dev/docs/guides/react-query): The optional local integration maps cached records to editable input, sends parsed output to a mutation and reconciles the saved record.
 - [Using El Form with AI agents](https://elform.dev/docs/guides/ai-agents): Generate a form, repair a failing sample, compile and verify its submitted payload.
 - [What a generated form test proves](https://elform.dev/docs/guides/testing-generated-forms): Trace a choice through the schema, typechecker, rendered control and submit callback.
-- [MCP server](https://elform.dev/docs/tools/mcp-server): Discover the installed tools. Development tools include `el_form_scaffold_form`, `el_form_validate_schema`, `el_form_explain_validation_error` and the `el_form_build_and_verify` prompt.
+- [MCP server](https://elform.dev/docs/tools/mcp-server): Discover the installed tools. Development tools include `el_form_scaffold_form`, `el_form_validate_schema`, `el_form_explain_validation_error` and the `el_form_build_and_verify` prompt. Set `includeTest: true` on the scaffold call for a runnable Vitest/Testing Library test and replayable samples. Save `code` as `GeneratedForm.tsx` and `verification.testSource` as `GeneratedForm.test.tsx` together.
 - [useForm Guide](https://elform.dev/docs/guides/use-form): Full control over custom forms.
 - [AutoForm Guide](https://elform.dev/docs/guides/auto-form): Customizing generated forms.
 - [Error Handling](https://elform.dev/docs/guides/error-handling): Field, form, and API errors.

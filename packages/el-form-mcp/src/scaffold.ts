@@ -7,6 +7,8 @@ import {
 export { fieldSpecInputSchema, fieldsToJsonSchema, validateFields } from "./fields.js";
 export type { FieldSpec, FieldSpecIssue, FieldSpecValidation, FieldType } from "./fields.js";
 
+export { scaffoldVerification, type ScaffoldVerification } from "./scaffold-verification.js";
+
 export type ScaffoldApi = "autoform" | "useform";
 export const SCAFFOLD_THEMES = ["default", "minimal", "dark", "card", "inline", "dense"] as const;
 export type ScaffoldTheme = (typeof SCAFFOLD_THEMES)[number];
