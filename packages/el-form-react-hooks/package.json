@@ -48,8 +48,8 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "test": "pnpm --filter el-form-react-hooks... run build && tsd --files tsd.test-d.ts && vitest --environment jsdom --run",
-    "test:types": "tsd --files tsd.test-d.ts",
+    "test": "pnpm --filter el-form-react-hooks... run build && pnpm run test:types && vitest --environment jsdom --run",
+    "test:types": "tsd --files \"*.test-d.ts\"",
     "lint": "eslint \"src/**/*.{ts,tsx}\""
   },
   "dependencies": {
