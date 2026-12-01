@@ -19,7 +19,13 @@ export const KNOWLEDGE: Topic[] = [
   npm install el-form-react-components zod    # AutoForm
   npm install el-form-react-hooks zod         # useForm with Zod
   npm install el-form-react                  # umbrella, hooks and components
-Import "el-form-react-components/styles.css" when using built-in component styles. Use the zod version in your application. The generated examples target Zod 3.22+ or 4. El Form also accepts Yup, Valibot and custom validation rules. Install the adapter library you use.`,
+Import "el-form-react-components/styles.css" when using built-in component styles. Use the zod version in your application. The generated examples target Zod 3.22+ or 4. El Form also accepts Yup, Valibot and custom validation rules. Install the adapter library you use.
+
+## First form setup
+For a first schema-driven React form, install the components package and Zod, define one object schema, then start with AutoForm. Install the hooks package when the first form needs a manual layout.
+
+## Hooks imports and the application wrapper
+Import useForm and FormProvider from el-form-react-hooks. Create the form in an application component, then wrap child fields in a FormProvider with the form prop. The umbrella el-form-react package exports both hooks and components when one package is preferred.`,
   },
   {
     key: "autoform",
@@ -37,7 +43,14 @@ Import "el-form-react-components/styles.css" when using built-in component style
       fields={[{ name: "email", label: "Email address", type: "email" }]} />;
   }
 
-AutoForm supports the default, minimal, dark, card, inline and dense presets. Pass a named theme when scaffolding AutoForm. For your own design, pass theme, classNames and componentMap together. Use a typed AutoFormDesign object to share the same styling across forms. AutoForm also accepts layout, columns, fieldValidators and customErrorComponent. Use the schema for constraints such as minimum length. See field-types and schema-transforms.`,
+## Generated automatic layout versus manual custom controls
+Choose AutoForm when a schema can describe the controls and a generated layout is useful. Choose useForm when the page needs a custom layout, custom controls, or interaction that generated fields do not describe. Both paths use the same form state model.
+
+## Zod schemas, JSON Schema, and conditional generated fields
+AutoForm reads Zod object metadata to generate React controls. A plain JSON Schema for a customer record is portable validation input, not an AutoForm schema that can produce a complete React form automatically. Model the form with Zod instead. AutoForm can render a Zod discriminated union's configured branches; for arbitrary conditional questions, wire the condition and branch UI explicitly with FormSwitch or a custom layout.
+
+## Share a theme and component mapping
+AutoForm supports the default, minimal, dark, card, inline and dense presets. Pass a named theme when scaffolding AutoForm. For your own design, pass theme, classNames and componentMap together. Use a typed AutoFormDesign object to share the same styling and field mapping across forms. AutoForm also accepts layout, columns, fieldValidators and customErrorComponent. Use the schema for constraints such as minimum length. See field-types and schema-transforms.`,
   },
   {
     key: "useform",
@@ -49,6 +62,9 @@ AutoForm supports the default, minimal, dark, card, inline and dense presets. Pa
   const onSubmit = form.handleSubmit(save);
 
 Use <form onSubmit={onSubmit}> with an associated label, <input {...form.register("email")} />, and a submit button. Display form.formState.errors.email as a string. Use form.watch() to read current editable values, form.setValue() to change one and form.reset() to restore defaults. Await form.submit() for a programmatic submission. See schema-transforms for parsed output.
+
+## Manual layouts, bespoke controls, and custom interaction
+Use useForm when you choose the markup and layout yourself. It is the route for a first custom React form, reusable controls, conditional UI, and an editor whose values or interaction do not match a generated layout. Keep the library's form state, register and handleSubmit while rendering your own grid, columns, sidebar, page structure, dialog, button, or other third-party UI primitives.
 
 validators and fieldValidators configure additional checks on change, blur or submit.`,
   },
@@ -65,7 +81,14 @@ validators and fieldValidators configure additional checks on change, blur or su
     }
   });
 
-The form-level validator receives the whole form under value. For state management without rules, use useForm({ defaultValues: { email: "" } }). The el_form_validate_schema tool checks portable JSON Schema against examples. Run the actual application schema to test transforms or custom callbacks.`,
+## Async availability checks
+Use a field validator for an asynchronous availability check such as an email or username lookup. Keep the check in your application, return its field message, and test pending and rejected states before allowing a save. handleSubmit awaits async validation; disable a submit control from form.formState.isValidating while a change or blur check is in flight when that is the desired UI.
+
+## Immediate checks and debounced remote checks
+Use an onChange schema or field validator for immediate checks such as password confirmation. Use onChangeAsync with asyncDebounceMs for a remote coupon or availability request after typing pauses. Async checks run after sync checks pass unless configured otherwise.
+
+## Portable JSON Schema is not a React form schema
+The form-level validator receives the whole form under value. For state management without rules, use useForm({ defaultValues: { email: "" } }). The el_form_validate_schema tool checks portable JSON Schema against examples. JSON Schema is useful for portable validation, but it does not automatically become a React schema, generated React fields, or an AutoForm input. Supply the Zod or Standard Schema used by the application to useForm or AutoForm. Run the actual application schema to test transforms or custom callbacks.`,
   },
   {
     key: "error-handling",
@@ -77,7 +100,8 @@ The form-level validator receives the whole form under value. For state manageme
   form.clearErrors("email");
   form.clearErrors();
 
-In custom forms, associate the error element with its input using aria-describedby. AutoForm handles field errors and accepts a customErrorComponent with errors and touched. To inspect an error map over MCP, call el_form_explain_validation_error with {"errors":{"items.0.name":"Enter a name"}}. Its structured result includes the path ["items",0,"name"].`,
+## Render field errors and an accessible error summary
+In custom forms, render each string from form.formState.errors below its matching input and connect that element with aria-describedby. A summary banner can list the same invalid fields at the top; keep the per-input linked message so assistive technology announces the local error. AutoForm handles field errors and accepts a customErrorComponent with errors and touched for a summary. To inspect an error map over MCP, call el_form_explain_validation_error with {"errors":{"items.0.name":"Enter a name"}}. Its structured result includes the path ["items",0,"name"].`,
   },
   {
     key: "reusability",
@@ -92,7 +116,11 @@ In custom forms, associate the error element with its input using aria-described
 
   <FormProvider form={form}><EmailField /></FormProvider>
 
-For a reactive value, error and touched state, use useField inside the provider. For a component intended to work outside a provider, pass its form or field props explicitly.`,
+## Share labeled fields, error styling, and appearance
+For a reactive value, error and touched state, use useField inside the provider. Create an application field component when several forms need the same label, input, error styling, and dark or brand appearance; share it below FormProvider. A component intended to work outside a provider should receive its form or field props explicitly.
+
+## Conditional fields and drag-and-drop need application wiring
+Render conditional fields from current values and define branch rules in the application. For repeated rows, connect a drag-and-drop library event to the field-array move operation; El Form does not supply drag-and-drop behavior by itself.`,
   },
   {
     key: "field-arrays",
@@ -129,13 +157,17 @@ Additional field config keys include label, placeholder, colSpan, required, clas
   form.setValue("seats", input.seats);
   form.handleSubmit(({ seats }) => { seats.toFixed(0); });
 
+## Convert editable strings into API values at submit
+Keep dates, booleans, currency and prices in the input shape the controls can edit, then validate and transform them in the schema. For example, validate a price string before transforming it to cents, and explicitly map an empty optional string to null. The submit callback receives that parsed output while the editor keeps its string value.
+
 A schema can add or remove keys, return a scalar, or transform asynchronously. The editable state keeps its original shape after submission. An invalid parse calls the error path. useForm also accepts an explicit Standard Schema v1 parser, including Yup and Valibot, for transformed output. AutoForm reads Zod field metadata. Use a real submit test to verify the parsed result.`,
   },
   {
     key: "react-query",
     title: "Edit a TanStack Query record",
     content: `In the local workspace, import QueryForm from el-form-react-query and render it inside a TanStack Query v5 QueryClientProvider. Supply query options, schema, toValues and save. toValues maps the server record to schema input. The save callback receives parsed output and returns the complete saved record.
-Render a native form with the provided handleSubmit and form.register. The query key identifies the record being edited. Refreshes preserve dirty fields by default. Display a save failure from mutation.error and allow the user to retry.
+## Map a server record to editable values before saving
+Render a native form with the provided handleSubmit and form.register. toValues maps a fetched server record, including server-only fields, into editable schema input before the user edits it. The save callback receives parsed output and returns the canonical saved record after the mutation. The query key identifies the record being edited. Refreshes preserve dirty fields by default. Display a save failure from mutation.error and allow the user to retry.
 Test a failing parse, a successful parsed save, and a refetch during editing. See the runnable reservation example in docs/docs/guides/react-query.md. This package is available on the local roadmap branch.`,
   },
   {
@@ -194,6 +226,9 @@ function words(text: string): string[] {
 const index = KNOWLEDGE.map(topic => ({
   topic,
   heading: new Set(words(topic.key + " " + topic.title)),
+  conceptualHeading: new Set(
+    [...topic.content.matchAll(/^#{1,3}\s+(.+)$/gm)].flatMap(([, heading]) => words(heading))
+  ),
   body: new Set(words(topic.content)),
 }));
 const documentCount = new Map<string, number>();
@@ -209,14 +244,14 @@ export function searchKnowledge(query: string): SearchHit[] {
   if (!terms.length) return [];
 
   const hits: SearchHit[] = [];
-  for (const { topic, heading, body } of index) {
+  for (const { topic, heading, conceptualHeading, body } of index) {
     let score = 0;
     let bestWord = "";
     let bestWeight = 0;
     for (const word of terms) {
-      if (!heading.has(word) && !body.has(word)) continue;
+      if (!heading.has(word) && !conceptualHeading.has(word) && !body.has(word)) continue;
       const weight = 1 + Math.log((index.length + 1) / (documentCount.get(word)! + 1));
-      score += weight * (heading.has(word) ? 3 : 1);
+      score += weight * (heading.has(word) ? 3 : conceptualHeading.has(word) ? 2 : 1);
       if (body.has(word) && weight > bestWeight) {
         bestWord = word;
         bestWeight = weight;
