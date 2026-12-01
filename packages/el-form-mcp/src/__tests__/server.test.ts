@@ -46,6 +46,31 @@ describe("el-form-mcp server", () => {
     );
   });
 
+  it("exposes the installed topics as attachable reference resources", async () => {
+    expect(client.getServerCapabilities()?.resources).toEqual({});
+    const listed = await client.callTool({ name: "el_form_list_topics", arguments: {} });
+    const { topics } = listed.structuredContent as { topics: { key: string; title: string }[] };
+    const { resources, nextCursor } = await client.listResources();
+    expect(nextCursor).toBeUndefined();
+    expect(resources).toEqual(topics.map(({ key, title }) => ({
+      uri: "el-form://reference/" + key, name: key, title, mimeType: "text/markdown",
+    })));
+    for (const resource of resources) {
+      const doc = await client.callTool({ name: "el_form_get_topic", arguments: { topic: resource.name } });
+      expect((await client.readResource({ uri: resource.uri })).contents).toEqual([{
+        uri: resource.uri, mimeType: "text/markdown", text: firstText(doc),
+      }]);
+    }
+    expect((await client.listResourceTemplates()).resourceTemplates).toEqual([]);
+  });
+
+  it("returns a missing-resource error for unknown references and accepts the next valid read", async () => {
+    const uri = "el-form://reference/unavailable-topic";
+    await expect(client.readResource({ uri })).rejects.toMatchObject({ code: -32002, data: { uri } });
+    const { contents } = await client.readResource({ uri: "el-form://reference/schema-transforms" });
+    expect(contents[0]).toMatchObject({ text: expect.stringContaining("Schema input and parsed output") });
+  });
+
   it("el_form_overview describes both APIs", async () => {
     const res = await client.callTool({ name: "el_form_overview", arguments: {} });
     const text = firstText(res);

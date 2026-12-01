@@ -350,3 +350,5 @@ tests. Guide: https://elform.dev/docs/guides/ai-agents
 - GitHub: https://github.com/colorpulse6/el-form
 - npm: https://www.npmjs.com/package/el-form-react
 - MCP server: `npx el-form-mcp`
+
+Bundled documentation is available to MCP resource pickers. List resources and read el-form://reference/schema-transforms for the schema input/output guide, or call el_form_get_topic with schema-transforms.

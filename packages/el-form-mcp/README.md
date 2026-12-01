@@ -25,6 +25,10 @@ A client with an `mcpServers` configuration can start it directly:
 }
 ```
 
+## Attach a reference
+
+In a client with an MCP resource picker, choose **Schema transforms** to add the installed input/output guide to a conversation. SDK clients can use `listResources()` and `readResource({ uri: "el-form://reference/schema-transforms" })`. Each bundled topic has an address and returns the same Markdown as `el_form_get_topic`.
+
 ## Build and verify a form
 
 List tools to discover the installed capabilities. Start with the prompt `el_form_build_and_verify`, passing `{"task":"Build and test a team invitation form"}`. The server also exposes these tools:

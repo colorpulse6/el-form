@@ -57,6 +57,21 @@ Set `includeTest: true` to receive a `verification` object. Save `code` under it
 
 The default API is `autoform`. The local build supports `default`, `minimal`, `dark`, `card`, `inline` and `dense`. Choose `useform` without a theme for custom input markup.
 
+## Attach a bundled topic
+
+Hosts with an MCP resource picker can attach a guide directly to a conversation. With a connected SDK client, list the resources and read the one you need:
+
+```ts
+const { resources } = await client.listResources();
+const guide = resources.find(resource => resource.name === "schema-transforms");
+if (guide) {
+  const { contents } = await client.readResource({ uri: guide.uri });
+  for (const item of contents) if ("text" in item) console.log(item.text);
+}
+```
+
+The URI for this guide is `el-form://reference/schema-transforms`. Its Markdown comes from the installed server. Hosts that expose tools can retrieve the same text with `el_form_get_topic`.
+
 ## Replay a portable check in a browser
 
 The playground’s **Check sample data** panel calls the same checker as `el_form_validate_schema`. Paste a JSON sample, check it and repair any reported fields. In an app using the local package, import the checker directly:

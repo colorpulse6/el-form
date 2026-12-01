@@ -65,6 +65,14 @@ try {
     assert.ok(names.includes(name), "installed server must advertise " + name);
   }
 
+  const { resources } = await client.listResources();
+  const transformGuide = resources.find((resource) => resource.uri === "el-form://reference/schema-transforms");
+  assert.ok(transformGuide, "an installed client can attach the schema-transform guide");
+  const { contents } = await client.readResource({ uri: transformGuide.uri });
+  const sameTopic = await client.callTool({ name: "el_form_get_topic", arguments: { topic: transformGuide.name } });
+  assert.equal(contents[0].text, sameTopic.content[0].text);
+  assert.equal(contents[0].mimeType, "text/markdown");
+
   const { prompts } = await client.listPrompts();
   assert.ok(prompts.some((prompt) => prompt.name === "el_form_build_and_verify"));
   const prompt = await client.getPrompt({ name: "el_form_build_and_verify", arguments: { task: "A member role form" } });

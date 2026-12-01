@@ -3,9 +3,10 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   CallToolRequestSchema, ErrorCode, GetPromptRequestSchema, ListPromptsRequestSchema,
-  ListToolsRequestSchema, McpError, type CallToolResult, type Tool,
+  ListResourcesRequestSchema, ListResourceTemplatesRequestSchema, ListToolsRequestSchema,
+  McpError, ReadResourceRequestSchema, type CallToolResult, type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import { OVERVIEW, getTopic, listTopics, searchKnowledge } from "./knowledge.js";
+import { KNOWLEDGE, OVERVIEW, getTopic, listTopics, searchKnowledge, type Topic } from "./knowledge.js";
 import { fieldSpecInputSchema, fieldsToJsonSchema, scaffoldForm, SCAFFOLD_THEMES, type ScaffoldTheme, validateFields } from "./scaffold.js";
 import { scaffoldVerification } from "./scaffold-verification.js";
 import { explainErrors, type AgentIssue } from "./diagnostics.js";
@@ -22,6 +23,14 @@ const issueProperties = {
 const issueList = {
   type: "array", items: { type: "object", properties: issueProperties, required: Object.keys(issueProperties) },
 };
+
+function topicMarkdown(topic: Topic): string {
+  return "# " + topic.title + "\n\n" + topic.content;
+}
+
+const topicResources = KNOWLEDGE.map(({ key, title }) => ({
+  uri: "el-form://reference/" + key, name: key, title, mimeType: "text/markdown",
+}));
 
 const definitions: Tool[] = [
   {
@@ -163,7 +172,7 @@ function callTool(name: string, args: Record<string, unknown>): CallToolResult {
     }
     case "el_form_get_topic": {
       const topic = getTopic(args.topic as string)!;
-      return result({ ...topic }, "# " + topic.title + "\n\n" + topic.content);
+      return result({ ...topic }, topicMarkdown(topic));
     }
     case "el_form_search": {
       const hits = searchKnowledge((args.query as string).trim());
@@ -211,7 +220,14 @@ const workflowPrompt = {
 };
 
 export function createServer(): Server {
-  const server = new Server({ name: "el-form-mcp", version }, { capabilities: { tools: {}, prompts: {} } });
+  const server = new Server({ name: "el-form-mcp", version }, { capabilities: { tools: {}, prompts: {}, resources: {} } });
+  server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: topicResources }));
+  server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({ resourceTemplates: [] }));
+  server.setRequestHandler(ReadResourceRequestSchema, async ({ params: { uri } }) => {
+    const resource = topicResources.find(entry => entry.uri === uri);
+    if (!resource) throw new McpError(-32002, "Unknown El Form reference", { uri });
+    return { contents: [{ uri, mimeType: resource.mimeType, text: topicMarkdown(getTopic(resource.name)!) }] };
+  });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
   server.setRequestHandler(CallToolRequestSchema, async ({ params }) => callTool(params.name, params.arguments ?? {}));
   server.setRequestHandler(ListPromptsRequestSchema, async () => ({ prompts: [workflowPrompt] }));
