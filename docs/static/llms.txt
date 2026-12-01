@@ -11,6 +11,7 @@ Key facts:
 - Validation timing (RHF parity): `mode: "onChange" | "onBlur" | "onTouched" | "onSubmit" | "all"` (`onTouched` = validate on first blur, then every change once touched); opt-in `reValidateMode: "onChange" | "onBlur" | "onSubmit"` pins post-submit re-validation to one event (default `undefined` = unchanged).
 - Reactive hooks (inside `<FormProvider>`): `useWatch` (subscribe to value(s) by path, values only), `useField` (`value + error + touched`), `useFormSelector` (derived slice), `useFieldArray` (dynamic array fields with stable row ids).
 - Reactive external values: `useForm({ values, keepDirtyValues })` re-syncs to props/server data (RHF `values` / Formik `enableReinitialize` equivalent).
+- Parsed submissions: useForm({ schema }) separates editable input from the parsed callback value for Zod and Standard Schema v1 providers such as Yup and Valibot. AutoForm generates fields from Zod metadata.
 - Validation-agnostic: Zod (v3 + v4), Yup, Valibot, custom validators, or no validation. Validation libraries are optional peer installs.
 - TypeScript-first with strong inference. Works with Next.js, Vite, Remix, CRA. React 18+.
 - MIT licensed. Repo: https://github.com/colorpulse6/el-form

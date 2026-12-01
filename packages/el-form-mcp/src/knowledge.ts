@@ -41,7 +41,7 @@ AutoForm supports the default, minimal, dark, card, inline and dense presets. Pa
   },
   {
     key: "useform",
-    title: "useForm",
+    title: "useForm for custom layouts",
     content: `Use useForm for a custom layout. Pass a primary schema to get separate input and output types.
 
   const schema = z.object({ email: z.string().email() });
@@ -54,8 +54,8 @@ validators and fieldValidators configure additional checks on change, blur or su
   },
   {
     key: "validation",
-    title: "Validation",
-    content: `An explicit Zod schema validates and parses input at submit. Zod 3 and 4 are supported. For field or form checks, validators can also use Yup or Valibot schemas. Supply a fieldValidators entry for asynchronous validation of one field.
+    title: "Validation and asynchronous checks",
+    content: `An explicit schema validates and parses input at submit. Use Zod 3 or 4, or select a Standard Schema v1 provider such as Yup or Valibot with useForm({ schema }). Yup and Valibot under validators check editable values. Choose the explicit schema option for their parsed output. Supply a fieldValidators entry for asynchronous validation of one field.
 
   const form = useForm({
     defaultValues: { email: "" },
@@ -70,7 +70,7 @@ The form-level validator receives the whole form under value. For state manageme
   {
     key: "error-handling",
     title: "Error handling",
-    content: `El Form exposes field errors as strings. A form-level schema issue appears at errors.form. Use a typed field key when assigning a server-side error.
+    content: `El Form exposes field errors as strings. A form-level schema issue appears at errors.form. Use a typed field key when assigning a server-side error. Call form.setFocus("email") to move focus to a registered input after a failed server request.
 
   const form = useForm({ defaultValues: { email: "" } });
   form.setError("email", "This email is already taken");
@@ -82,7 +82,7 @@ In custom forms, associate the error element with its input using aria-described
   {
     key: "reusability",
     title: "Reusable field components",
-    content: `FormProvider shares a form. useFormContext returns an object with a form property. Call the hook inside a component rendered under that provider.
+    content: `Use FormProvider to share a form with nested child components. useFormContext returns an object with a form property. Call the hook inside a component rendered under that provider.
 
   import { FormProvider, useFormContext } from "el-form-react-hooks";
   function EmailField() {
@@ -97,7 +97,7 @@ For a reactive value, error and touched state, use useField inside the provider.
   {
     key: "field-types",
     title: "Field types",
-    content: `The scaffold tool supports text, email, password, number, textarea, checkbox, select, date, url and tel. Each field has a unique flat name. Supply select options as an array of strings in the tool request.
+    content: `The scaffold tool supports text, email, password, number, textarea, checkbox, select, date, url and tel. Each field has a unique flat name. Supply select choices as an array of strings in the options property. Generated passwords require eight Unicode code points. A required checkbox accepts either boolean value. Add a consent rule in your application when it must be true.
 
   { "name": "role", "type": "select", "options": ["owner", "member"] }
 
@@ -119,7 +119,7 @@ Additional field config keys include label, placeholder, colSpan, required, clas
   form.setValue("seats", input.seats);
   form.handleSubmit(({ seats }) => { seats.toFixed(0); });
 
-A schema can add or remove keys, return a scalar, or transform asynchronously. The editable state keeps its original shape after submission. An invalid parse calls the error path. Use a real submit test to verify the parsed result.`,
+A schema can add or remove keys, return a scalar, or transform asynchronously. The editable state keeps its original shape after submission. An invalid parse calls the error path. useForm also accepts an explicit Standard Schema v1 parser, including Yup and Valibot, for transformed output. AutoForm reads Zod field metadata. Use a real submit test to verify the parsed result.`,
   },
   {
     key: "react-query",
@@ -130,7 +130,7 @@ Test a failing parse, a successful parsed save, and a refetch during editing. Se
   },
   {
     key: "agent-workflow",
-    title: "Using El Form with AI agents",
+    title: "Using AI agents to generate and test forms",
     content: `1. Discover the installed server with tools/list. Read this workflow or request the prompt el_form_build_and_verify with a task.
 2. Call el_form_scaffold_form with {fields, api, theme, includeTest: true}. Omit theme for useform. In an SDK client, read response.structuredContent. Its code, schema and verification properties hold the TSX, portable schema and optional test. The text content is a fenced source preview. Save code and verification.testSource using the returned filenames and pass a typed onSubmit callback.
 3. Call el_form_validate_schema with {schema, sample}. Check valid, stage, and issues. Test a valid example and a failing example. Omit sample to check only the schema document.
@@ -143,6 +143,7 @@ The portable schema describes the scaffold's data. Check custom transforms, busi
     key: "faq",
     title: "FAQ",
     content: `Choose AutoForm when the schema describes the form. Use useForm for custom controls and layouts. Both use El Form's validation engine. useForm exposes register, handleSubmit and formState.
+A required numeric control accepts zero unless its schema sets a higher minimum. An empty number input is missing. In a custom renderer use value ?? "" to keep zero visible and assert that the submit callback receives the number 0.
 AutoForm can use the built-in styles, named themes and per-slot classes. For external user interfaces, supply a component or componentMap. The MCP only returns documentation, code text and in-memory check results. The host application chooses what to write, compile and run.`,
   },
 ];
@@ -162,41 +163,66 @@ export interface SearchHit {
   score: number;
 }
 
+// Queries often contain punctuation from copied calls, such as useFormContext().
+// Match full words and identifiers, then give rarer terms more weight.
+const ignoredWords = new Set(
+  "a an and are as at be by can do does for from how i in is it my of on or should that the their to what when where which with".split(" ")
+);
+
+function normalizeWord(word: string): string {
+  if (word.length > 5 && word.endsWith("ly")) return word.slice(0, -2);
+  if (word.length > 4 && word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
+  return word;
+}
+
+function words(text: string): string[] {
+  return (text.toLowerCase().match(/[a-z0-9_]+/g) ?? [])
+    .filter(word => word.length > 1 && !ignoredWords.has(word))
+    .map(normalizeWord);
+}
+
+const index = KNOWLEDGE.map(topic => ({
+  topic,
+  heading: new Set(words(topic.key + " " + topic.title)),
+  body: new Set(words(topic.content)),
+}));
+const documentCount = new Map<string, number>();
+for (const { heading, body } of index) {
+  for (const word of new Set([...heading, ...body])) {
+    documentCount.set(word, (documentCount.get(word) ?? 0) + 1);
+  }
+}
+
 export function searchKnowledge(query: string): SearchHit[] {
-  const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return [];
+  const key = query.trim().toLowerCase();
+  const terms = [...new Set(words(query))].filter(word => documentCount.has(word));
+  if (!terms.length) return [];
+
   const hits: SearchHit[] = [];
-  for (const topic of KNOWLEDGE) {
-    const haystack = (topic.title + "\n" + topic.content).toLowerCase();
+  for (const { topic, heading, body } of index) {
     let score = 0;
-    for (const tok of tokens) {
-      let idx = haystack.indexOf(tok);
-      while (idx !== -1) {
-        score += 1;
-        idx = haystack.indexOf(tok, idx + tok.length);
+    let bestWord = "";
+    let bestWeight = 0;
+    for (const word of terms) {
+      if (!heading.has(word) && !body.has(word)) continue;
+      const weight = 1 + Math.log((index.length + 1) / (documentCount.get(word)! + 1));
+      score += weight * (heading.has(word) ? 3 : 1);
+      if (body.has(word) && weight > bestWeight) {
+        bestWord = word;
+        bestWeight = weight;
       }
     }
     if (score > 0) {
-      hits.push({
-        key: topic.key,
-        title: topic.title,
-        score,
-        snippet: makeSnippet(topic.content, tokens),
-      });
+      if (topic.key === key || topic.title.toLowerCase() === key) score += 10;
+      hits.push({ key: topic.key, title: topic.title, snippet: makeSnippet(topic.content, bestWord), score });
     }
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, 4);
 }
 
-function makeSnippet(content: string, tokens: string[]): string {
-  const lower = content.toLowerCase();
-  let first = -1;
-  for (const tok of tokens) {
-    const i = lower.indexOf(tok);
-    if (i !== -1 && (first === -1 || i < first)) first = i;
-  }
-  if (first === -1) return content.slice(0, 320);
+function makeSnippet(content: string, word: string): string {
+  const first = word ? content.toLowerCase().indexOf(word) : -1;
   const start = Math.max(0, first - 80);
-  const end = Math.min(content.length, first + 320);
+  const end = Math.min(content.length, start + 400);
   return (start > 0 ? "..." : "") + content.slice(start, end) + (end < content.length ? "..." : "");
 }

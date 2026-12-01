@@ -311,6 +311,9 @@ const save = form.handleSubmit(({ seats }) => {
 Use form.watch("seats") to read the editable string. The success branch of
 await form.submitAsync() contains the parsed output in data. A failed parse
 yields field errors and blocks the success callback. Async transforms are awaited.
+For Yup or Valibot, pass an explicit Standard Schema v1 parser to useForm({ schema })
+to submit its parsed output. Supplying those providers under validators checks the
+editable input. AutoForm uses Zod to generate fields.
 
 --------------------------------------------------------------------------------
 ## Build and verify a form with MCP
