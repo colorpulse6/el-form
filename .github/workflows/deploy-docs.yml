@@ -39,6 +39,8 @@ jobs:
           cd ../el-form-react-hooks && pnpm run build
           cd ../el-form-react-components && pnpm run build
           cd ../el-form-react && pnpm run build
+          cd ../el-form-react-query && pnpm run build
+          cd ../el-form-mcp && pnpm run build
 
       - name: Build docs
         working-directory: ./docs
