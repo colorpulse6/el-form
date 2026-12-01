@@ -22,7 +22,8 @@ function invalidArgument(message: string, suggestion: string): ExplainErrorsResu
 
 function parseFlatPath(path: string): Array<string | number> {
   if (path === "" || path === "form") return [];
-  return path.split(".").filter(Boolean).map((segment) => {
+  const dotted = path.replace(/\[(\d+)\]/g, ".$1");
+  return dotted.split(".").filter(Boolean).map((segment) => {
     return /^\d+$/.test(segment) ? Number(segment) : segment;
   });
 }

@@ -74,6 +74,15 @@ if (result.ok) {
 }
 ```
 
+Call `checkSchema` to validate the same input in Node or in a browser. If a sample fails, each issue identifies its field and suggests a repair.
+
+```ts
+import { checkSchema } from "el-form-mcp/validate";
+
+const result = checkSchema({ type: "number", exclusiveMinimum: 0 }, 0);
+if (!result.valid) console.log(result.issues);
+```
+
 The [form generator playground](https://elform.dev/playground?example=agent-scaffold) uses this entry.
 
 ## Development

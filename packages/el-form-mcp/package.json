@@ -10,6 +10,10 @@
       "types": "./dist/scaffold.d.ts",
       "import": "./dist/scaffold.js"
     },
+    "./validate": {
+      "types": "./dist/validate.d.ts",
+      "default": "./dist/validate.js"
+    },
     "./package.json": "./package.json",
     "./dist/*": "./dist/*"
   },

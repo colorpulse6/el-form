@@ -21,7 +21,7 @@ export const PLAYGROUND_EXAMPLES: PlaygroundExample[] = [
   },
   {
     id: "agent-scaffold", kind: "local", view: "generator", label: "Form generator",
-    description: "Describe the fields to generate a React component and its input schema with the El Form MCP generator.",
+    description: "Generate a React component and a submission test. Check sample data against its input schema.",
   },
   {
     id: "useform", kind: "sandpack", label: "useForm",

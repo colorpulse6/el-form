@@ -130,6 +130,25 @@ try {
     await assertVisibleKeyboardFocus(page.getByRole("button", { name: "Copy test" }), generatedTest, "generated submission test");
     await audit("generator (" + siteTheme + ")", "test preview", generator);
 
+    const sampleSummary = page.getByText("Check sample data", { exact: true });
+    await sampleSummary.focus();
+    await page.keyboard.press("Enter");
+    const sample = page.getByLabel("Sample JSON", { exact: true });
+    await sample.waitFor();
+    await sample.fill("{");
+    const checkSample = page.getByRole("button", { name: "Check sample", exact: true });
+    await checkSample.click();
+    await generator.getByRole("alert").filter({ hasText: "Enter valid JSON" }).waitFor();
+    await audit("sample checker (" + siteTheme + ")", "invalid JSON", generator);
+    await sample.fill("null");
+    await checkSample.click();
+    await generator.getByRole("alert").filter({ hasText: "Sample failed validation" }).waitFor();
+    await audit("sample checker (" + siteTheme + ")", "schema rejection", generator);
+    await page.getByRole("button", { name: "Use valid example" }).click();
+    await checkSample.click();
+    await generator.getByRole("status").filter({ hasText: "Sample passes the input JSON Schema." }).waitFor();
+    await audit("sample checker (" + siteTheme + ")", "accepted", generator);
+
     await visit("/docs/guides/react-query", siteTheme);
     const reservation = page.locator("section").filter({ has: page.getByRole("heading", { name: "Reservation editor" }) });
     const seats = reservation.getByRole("textbox", { name: "Seats" });

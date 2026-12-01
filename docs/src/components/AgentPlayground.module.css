@@ -179,6 +179,31 @@
   font-weight: 700;
 }
 
+.sample {
+  display: grid;
+  gap: 0.65rem;
+  margin-block: 0.75rem;
+}
+
+.sample .editor {
+  min-height: 6rem;
+}
+
+.sampleActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sampleActions :global(.button--link) {
+  color: var(--ifm-color-primary-darker);
+}
+
+:global([data-theme="dark"]) .sampleActions :global(.button--link) {
+  color: #93c5fd;
+}
+
 @media (max-width: 768px) {
   .header,
   .outputHeader {

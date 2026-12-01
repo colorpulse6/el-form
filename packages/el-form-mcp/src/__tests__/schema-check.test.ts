@@ -19,6 +19,21 @@ describe("checkSchema", () => {
     },
   };
 
+  it.each([
+    ["minimum", 0, -1, 0, "at least 0"],
+    ["exclusiveMinimum", 0, 0, 0.5, "greater than 0"],
+    ["maximum", -2, -1, -2, "at most -2"],
+    ["exclusiveMaximum", -2, -2, -2.5, "less than -2"],
+    ["multipleOf", 0.5, 1.2, 1.5, "a multiple of 0.5"],
+  ] as const)("explains how to repair a %s failure with the exact limit", (rule, limit, invalid, valid, hint) => {
+    const schema = { type: "object", properties: { amount: { type: "number", [rule]: limit } } };
+    const rejection = checkSchema(schema, { amount: invalid });
+    expect(rejection.issues).toEqual([expect.objectContaining({
+      path: ["amount"], code: rule, suggestion: expect.stringContaining(hint),
+    })]);
+    expect(checkSchema(schema, { amount: valid }).valid).toBe(true);
+  });
+
   it("checks a Draft 2020-12 sample and preserves nested paths", () => {
     const result = checkSchema(orderSchema, { email: "wrong", items: [{}], extra: true });
     expect(result).toMatchObject({ valid: false, stage: "sample" });

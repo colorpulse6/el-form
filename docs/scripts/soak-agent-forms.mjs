@@ -69,7 +69,7 @@ const report = {
   },
   cycles: 0,
   elapsedSamples: { first: null, latest: null, largestBetweenChecksMs: 0 },
-  scenarios: { agent: 0, transform: 0, query: 0, reload: 0 },
+  scenarios: { agent: 0, portableSample: 0, transform: 0, query: 0, reload: 0 },
   generatedApis: { autoform: 0, useform: 0 },
   autoFormThemes: Object.fromEntries(SCAFFOLD_THEMES.map(theme => [theme, 0])),
   samples: [],
@@ -147,6 +147,18 @@ async function assertAgentCycle(page, cycleSeed) {
 
   // Keep invalid input in every cycle so the browser route also exercises the
   // repair state that an agent sees before it receives usable TSX.
+  const sampleToggle = page.getByText("Check sample data", { exact: true });
+  await sampleToggle.click();
+  const checkSample = page.getByRole("button", { name: "Check sample", exact: true });
+  await page.getByLabel("Sample JSON", { exact: true }).fill("null");
+  await checkSample.click();
+  await page.getByRole("alert").filter({ hasText: "Sample failed validation" }).waitFor();
+  await page.getByRole("button", { name: "Use valid example" }).click();
+  await checkSample.click();
+  await page.getByText("Sample passes the input JSON Schema.", { exact: true }).waitFor();
+  await sampleToggle.click();
+  report.scenarios.portableSample += 1;
+
   await editor.fill(JSON.stringify([{ name: `bad_${cycleSeed}`, type: "select", options: [] }]));
   await page.getByRole("alert").filter({ hasText: "options" }).waitFor();
   await editor.fill(JSON.stringify(fields));
@@ -225,7 +237,8 @@ process.once("SIGTERM", stop);
 process.once("SIGINT", stop);
 
 try {
-  browser = await engine.launch();
+  // This runner handles these signals and closes the context before the browser.
+  browser = await engine.launch({ handleSIGTERM: false, handleSIGINT: false });
   report.browserVersion = browser.version();
   context = await browser.newContext({ viewport });
   await context.route("**/*", route => {

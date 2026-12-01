@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { explainErrors } from "../diagnostics.js";
 
 describe("explainErrors", () => {
+  it("uses the same array indices for bracket and dotted El Form paths", () => {
+    const message = "Enter a positive quantity";
+    const expected = { path: ["orders", 0, "items", 1, "quantity"], message };
+    const key = "orders[0].items[1].quantity";
+    expect(explainErrors({ errors: { [key]: message } }).issues).toMatchObject([expected]);
+    expect(explainErrors({ issues: [{ path: key, message }] }).issues).toMatchObject([expected]);
+    expect(explainErrors({ issues: [{ path: ["orders", "0"], message }] }).issues[0].path).toEqual(["orders", "0"]);
+  });
+
   it("normalizes El Form flat error paths without exposing values", () => {
     expect(explainErrors({ errors: { form: "Save failed", "items.0.name": "Required" } })).toEqual({
       ok: true,

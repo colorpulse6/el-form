@@ -1,4 +1,5 @@
 import { PlaygroundFieldset } from "./PlaygroundFieldset";
+import { GeneratedSampleCheck } from "./GeneratedSampleCheck";
 import { useId, useMemo, useRef, useState } from "react";
 import {
   SCAFFOLD_THEMES,
@@ -58,6 +59,8 @@ export function AgentPlayground() {
   const [api, setApi] = useState<ScaffoldApi>("autoform");
   const [theme, setTheme] = useState<ScaffoldTheme>("dark");
   const [testOpen, setTestOpen] = useState(false);
+  const [sampleOpen, setSampleOpen] = useState(false);
+  const [resetCount, setResetCount] = useState(0);
   const [feedback, setFeedback] = useState<{ target: "code" | "test"; copied: boolean }>();
   const copyAttempt = useRef(0);
   const apiId = instanceId + "-api";
@@ -66,16 +69,17 @@ export function AgentPlayground() {
   const helpId = instanceId + "-field-description-help";
 
   const result = useMemo(() => parseFields(source), [source]);
+  const inputSchema = useMemo(() => result.issues.length ? undefined : fieldsToJsonSchema(result.fields), [result]);
   const generated = useMemo(() => {
-    if (result.issues.length > 0) return undefined;
+    if (!inputSchema) return undefined;
     return {
       code: scaffoldForm(result.fields, api, api === "autoform" ? theme : undefined),
-      schema: fieldsToJsonSchema(result.fields),
+      schema: inputSchema,
     };
-  }, [api, result, theme]);
+  }, [api, inputSchema, result, theme]);
 
-  const verification = useMemo(() => testOpen && !result.issues.length
-    ? scaffoldVerification(result.fields, api) : undefined, [api, result, testOpen]);
+  const verification = useMemo(() => (testOpen || sampleOpen) && !result.issues.length
+    ? scaffoldVerification(result.fields, api) : undefined, [api, result, testOpen, sampleOpen]);
 
   const clearCopyStatus = () => {
     copyAttempt.current += 1;
@@ -83,6 +87,7 @@ export function AgentPlayground() {
   };
 
   const reset = () => {
+    setResetCount(count => count + 1);
     setSource(DEFAULT_FIELDS);
     setApi("autoform");
     setTheme("dark");
@@ -182,9 +187,13 @@ export function AgentPlayground() {
             <summary>Input JSON Schema</summary>
             <pre aria-label="Generated input JSON Schema" tabIndex={0}><code>{JSON.stringify(generated.schema, null, 2)}</code></pre>
           </details>
+          <details className={styles.schema} onToggle={event => setSampleOpen(event.currentTarget.open)}>
+            <summary>Check sample data</summary>
+            {sampleOpen && verification && <GeneratedSampleCheck key={resetCount} schema={generated.schema} examples={verification} />}
+          </details>
           <details className={styles.schema} onToggle={event => setTestOpen(event.currentTarget.open)}>
             <summary>Submission test</summary>
-            {verification && (
+            {testOpen && verification && (
               <>
                 <p>Save as <code>{verification.testFileName}</code> beside <code>{verification.moduleFileName}</code>. Run it with Vitest and React Testing Library.</p>
                 <button type="button" className="button button--secondary button--sm" onClick={() => void copySource(verification.testSource, "test")}>

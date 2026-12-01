@@ -47,7 +47,7 @@ The prompt `el_form_build_and_verify` takes a required string called `task`. It 
 
 ## Field descriptions
 
-Pass one to 100 fields with unique, flat names such as `email` or `deliveryDate`. The default type is `text`. Other types are `email`, `password`, `number`, `textarea`, `checkbox`, `select`, `date`, `url` and `tel`. A select takes `options` containing distinct, non-empty strings. Labels and option values are trimmed. Each may contain up to 120 characters. Add `label` for display text and `optional: true` for an optional field. Generated components export their Zod schema and accept an `onSubmit` callback. Blank optional text controls submit as `undefined`. Passwords require eight characters, counted as Unicode code points. A date uses `YYYY-MM-DD` and must exist on the calendar. A required checkbox accepts either boolean value. To require consent, add a schema rule that checks for `true`.
+Pass one to 100 fields with unique, flat names such as `email` or `deliveryDate`. The default type is `text`. Other types are `email`, `password`, `number`, `textarea`, `checkbox`, `select`, `date`, `url` and `tel`. A select takes `options` containing distinct, non-empty strings. Labels and option values are trimmed. Each may contain up to 120 characters. Add `label` for display text and `optional: true` for an optional field. Generated components export their Zod schema and accept an `onSubmit` callback. An empty optional control submits as `undefined`, including an empty number, date or select. A numeric zero and an unchecked checkbox submit as `0` and `false`. Passwords require eight characters, counted as Unicode code points. A date uses `YYYY-MM-DD` and must exist on the calendar. A required checkbox accepts either boolean value. To require consent, add a schema rule that checks for `true`.
 
 The JSON Schema describes portable input. Zod strips unknown object keys when it parses the submission. Treat a generated form as a two-stage acceptance gate. First, use `el_form_validate_schema` to check portable JSON input. Then run the exported Zod schema or rendered component to confirm the application's runtime validation and callback payload.
 
@@ -56,6 +56,19 @@ The two stages deliberately retain their standards-based format semantics. For e
 Set `includeTest: true` to receive a `verification` object. Save `code` under its `moduleFileName` and `verification.testSource` under its `testFileName` in the same directory. Type-check these files in your project and run the test with Vitest, jsdom and React Testing Library. The test checks the rendered callback against `validSample`. Where the scaffold supplies a rejecting case it also returns `invalidSample` for replay. If your application adds rules, add a test for the corresponding application behavior.
 
 The default API is `autoform`. The local build supports `default`, `minimal`, `dark`, `card`, `inline` and `dense`. Choose `useform` without a theme for custom input markup.
+
+## Replay a portable check in a browser
+
+The playground’s **Check sample data** panel calls the same checker as `el_form_validate_schema`. Paste a JSON sample, check it and repair any reported fields. In an app using the local package, import the checker directly:
+
+```ts
+import { checkSchema } from "el-form-mcp/validate";
+
+const result = checkSchema({ type: "number", minimum: 1 }, 0);
+// result.valid is false. result.issues[0].code is "minimum".
+```
+
+The function checks JSON Schema and returns the same `valid`, `stage` and `issues` as the tool. Test custom Zod transforms through the rendered form.
 
 ## Validation results
 

@@ -38,6 +38,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { fieldsToJsonSchema, scaffoldForm, SCAFFOLD_THEMES, validateFields } from "el-form-mcp/scaffold";
+import { checkSchema } from "el-form-mcp/validate";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const root = process.cwd();
@@ -101,6 +102,7 @@ try {
   });
   assert.equal(invalid.isError, false);
   assert.equal(invalid.structuredContent.valid, false);
+  assert.deepEqual(checkSchema(generated.schema, { role: "guest" }), invalid.structuredContent);
   assert.equal(invalid.structuredContent.stage, "sample");
   assert.ok(invalid.structuredContent.issues.some((issue) => issue.path.join(".") === "role"));
 

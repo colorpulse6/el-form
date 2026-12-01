@@ -70,6 +70,17 @@ async function checkPlayground(width, height) {
     await page.getByText("Input JSON Schema", { exact: true }).click();
     const schema = JSON.parse(await page.getByLabel("Generated input JSON Schema").innerText());
     assert.deepEqual(schema.properties.session.enum, ["morning", "evening"]);
+    await page.getByText("Check sample data", { exact: true }).click();
+    const sample = page.getByLabel("Sample JSON", { exact: true });
+    const checkSample = page.getByRole("button", { name: "Check sample", exact: true });
+    await sample.fill(JSON.stringify({ session: "afternoon" }));
+    await checkSample.click();
+    await page.getByRole("alert").filter({ hasText: "session" }).filter({ hasText: "morning" }).waitFor();
+    await sample.fill(JSON.stringify({ session: "evening" }));
+    await checkSample.click();
+    await page.getByText("Sample passes the input JSON Schema.", { exact: true }).waitFor();
+    await page.getByText("Check sample data", { exact: true }).click();
+
 
     await page.getByRole("combobox", { name: /^API/ }).selectOption("useform");
     assert.equal(await page.getByRole("combobox", { name: /^Theme/ }).isDisabled(), true);

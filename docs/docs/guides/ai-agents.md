@@ -66,6 +66,8 @@ export function Invitations({ invite }: { invite: (data: Invitation) => Promise<
   <AgentPlayground />
 </details>
 
+Open **Check sample data** in the generator to validate a JSON example. A failure lists the field, rule and suggested correction. Edit the example and run the same check again.
+
 [Open the form generator in the playground](/playground?example=agent-scaffold)
 
 ## Check two samples and repair one

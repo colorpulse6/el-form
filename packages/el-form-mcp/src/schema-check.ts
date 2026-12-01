@@ -1,10 +1,14 @@
-import { createRequire } from "node:module";
 import { Ajv, MissingRefError, type ErrorObject, type ValidateFunction } from "ajv";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import type { FormatsPlugin } from "ajv-formats";
+import formatsPlugin, { type FormatsPlugin } from "ajv-formats";
 import type { AgentIssue } from "./diagnostics.js";
 
-const addFormats: FormatsPlugin = createRequire(import.meta.url)("ajv-formats");
+// ajv-formats publishes its callable plugin as both module.exports and default.
+// Native Node ESM types and browser bundlers expose those shapes differently.
+function unwrapFormats(plugin: FormatsPlugin | { default: FormatsPlugin }): FormatsPlugin {
+  return typeof plugin === "function" ? plugin : plugin.default;
+}
+const addFormats = unwrapFormats(formatsPlugin);
 
 export type SchemaCheckResult = {
   valid: boolean;
@@ -64,11 +68,15 @@ function suggestion(error: ErrorObject, path: Array<string | number>): string {
     case "maxLength":
       return `Use at most ${params.limit} characters for ${target}.`;
     case "minimum":
+      return `Use a value of at least ${params.limit} for ${target}.`;
     case "exclusiveMinimum":
-      return `Increase ${target} to the allowed minimum.`;
+      return `Use a value greater than ${params.limit} for ${target}.`;
     case "maximum":
+      return `Use a value of at most ${params.limit} for ${target}.`;
     case "exclusiveMaximum":
-      return `Reduce ${target} to the allowed maximum.`;
+      return `Use a value less than ${params.limit} for ${target}.`;
+    case "multipleOf":
+      return `Use a multiple of ${params.multipleOf} for ${target}.`;
     case "enum": {
       const choices = params.allowedValues;
       if (Array.isArray(choices) && choices.length <= 8 && choices.every(choice => typeof choice === "string" && choice.length <= 120)) {
