@@ -46,6 +46,8 @@ You can also declare both types with `useForm<z.input<typeof schema>, z.output<t
 
 The selected schema parses one submission. `handleSubmit(onValid)`, the configured `onSubmit`, and the `data` of a successful `await submitAsync()` receive its output. The fields, `watch()`, snapshots, and other validation rules retain the editable input. A parse failure blocks the callback and exposes errors by input path. Root issues use `errors.form`. Nested issues use a flat key such as `errors["items.0.name"]`. Both are optional strings in the public `FormErrors<T>` type. Async transforms and refinements are awaited.
 
+You may retain `handleSubmit`, `submit`, or `submitAsync` for a keyboard shortcut or external control. When invoked after a later committed render, they use that latest committed form values and schema. Call retained callbacks from event handlers or passive effects when you need the current committed configuration. A submission that has already started keeps the values and schema it captured at its own invocation.
+
 Set `schema` explicitly when you have multiple schemas. For a form configured only with `validators`, El Form selects the first Zod schema in this order: `onSubmit`, `onSubmitAsync`, `onChange`, `onBlur`, `onChangeAsync`, `onBlurAsync`. Other configured rules still gate submission. Choose `mode: "onChange"` or `mode: "onBlur"` for live checks with an explicit schema. Use `trigger("field")` to check one field on demand.
 
 #### Standard Schema parsed output

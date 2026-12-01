@@ -45,6 +45,9 @@ import {
 } from "./utils/arrayMetadata";
 
 const { useState, useCallback, useRef, useEffect } = React;
+// Layout effects run only for committed browser renders; SSR falls back to a
+// passive effect so React 16.8 server rendering does not warn.
+const useCommittedEffect = typeof window === "undefined" ? useEffect : React.useLayoutEffect;
 
 // `NoInfer` became a TypeScript intrinsic after the project's supported 5.2
 // floor. Keep schema inference stable without emitting that newer global name.
@@ -232,6 +235,22 @@ export function useForm<T extends Record<string, any>, Output = T>(
     shouldFocusError,
     runValidating,
   });
+  // Public submit callbacks are often retained by keyboard shortcuts, effects,
+  // or external UI. Keep their identities stable while selecting the latest
+  // committed manager at invocation time. Once invoked, that manager captures
+  // its own values and schema for the whole submission.
+  const submitOperationsRef = useRef(submitOperations);
+  useCommittedEffect(() => {
+    submitOperationsRef.current = submitOperations;
+  }, [submitOperations]);
+  const handleSubmit: UseFormReturn<T, Output>["handleSubmit"] = useCallback(
+    (onValid, onError) => async (event) => {
+      await submitOperationsRef.current!.handleSubmit(onValid, onError)(event);
+    },
+    []
+  );
+  const submit = useCallback(() => submitOperationsRef.current!.submit(), []);
+  const submitAsync = useCallback(() => submitOperationsRef.current!.submitAsync(), []);
 
   const errorManagement = createErrorManagementManager<T>({
     formState,
@@ -726,7 +745,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
 
   const form = {
     register,
-    handleSubmit: submitOperations.handleSubmit,
+    handleSubmit,
     formState,
     reset,
     acceptValues,
@@ -755,8 +774,8 @@ export function useForm<T extends Record<string, any>, Output = T>(
     addArrayItem: arrayOperations.addArrayItem,
     removeArrayItem: arrayOperations.removeArrayItem,
     resetField: fieldOperations.resetField,
-    submit: submitOperations.submit,
-    submitAsync: submitOperations.submitAsync,
+    submit,
+    submitAsync,
     canSubmit,
     getSnapshot: formHistory.getSnapshot,
     restoreSnapshot: formHistory.restoreSnapshot,
