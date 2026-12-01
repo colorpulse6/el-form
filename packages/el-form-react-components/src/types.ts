@@ -104,6 +104,8 @@ export interface BaseFieldProps<
   Name extends Path<T> = Path<T>
 > {
   name: Name;
+  /** A stable DOM id for external labels or application selectors. */
+  id?: string;
   label?: string;
   placeholder?: string;
   className?: string;

@@ -13,163 +13,109 @@ keywords:
 
 El Form provides pre-built field components for common form inputs, along with utilities for creating custom field components. These components integrate seamlessly with both `useForm` and `AutoForm`.
 
+## Standalone fields
+
+`TextField`, `TextareaField`, and `SelectField` read their value, validation
+state, and registration from `FormProvider`. Their `name` accepts a typed
+path, including nested paths such as `"profile.email"`. Give a control an
+explicit `id` when another part of the page needs to target it; otherwise the
+provider supplies a stable generated ID.
+
+<!-- standalone-example:start -->
+```tsx
+import React from "react";
+import { z } from "zod";
+import { FormProvider, useForm } from "el-form-react-hooks";
+import { SelectField, TextareaField, TextField } from "el-form-react-components";
+
+const profileSchema = z.object({
+  profile: z.object({
+    email: z.string().email("Enter a valid email"),
+    bio: z.string().min(1, "Enter a short bio"),
+    role: z.enum(["reader", "editor"]),
+  }),
+});
+
+type ProfileForm = z.input<typeof profileSchema>;
+
+export default function StandaloneProfileForm() {
+  const form = useForm({
+    schema: profileSchema,
+    defaultValues: { profile: { email: "", bio: "", role: "reader" } },
+  });
+
+  return (
+    <FormProvider form={form} formId="profile">
+      <form noValidate onSubmit={form.handleSubmit(values => console.log("Saved", values))}>
+        <TextField<ProfileForm, "profile.email">
+          name="profile.email"
+          id="profile-email"
+          label="Email"
+          type="email"
+          required
+        />
+        <TextareaField<ProfileForm, "profile.bio"> name="profile.bio" label="Bio" rows={5} required />
+        <SelectField<ProfileForm, "profile.role">
+          name="profile.role"
+          label="Role"
+          options={[
+            { value: "reader", label: "Reader" },
+            { value: "editor", label: "Editor" },
+          ]}
+        />
+        <button type="submit">Save profile</button>
+      </form>
+    </FormProvider>
+  );
+}
+```
+<!-- standalone-example:end -->
+
 ## Pre-built Components
 
 ### TextField
 
 **Description:** Standard text input field component.
 
-```typescript
-interface TextFieldProps<T extends Record<string, any>, K extends keyof T>
-  extends BaseFieldProps<T, K> {
-  type?: "text" | "email" | "password" | "url" | "tel";
-  autoComplete?: string;
-  maxLength?: number;
-  minLength?: number;
-  pattern?: string;
-}
-
-function TextField<T extends Record<string, any>, K extends keyof T>(
-  props: TextFieldProps<T, K>
-): JSX.Element;
+```ts
+function TextField<T extends Record<string, unknown>, Name extends Path<T>>(
+  props: BaseFieldProps<T, Name> & {
+    type?: "text" | "email" | "password" | "url" | "tel";
+  }
+): React.ReactElement;
 ```
 
-**Usage:**
-
-```typescript
-import { TextField } from "el-form-react-components";
-
-// With useForm
-function MyForm() {
-  const form = useForm();
-
-  return (
-    <FormProvider form={form}>
-      <TextField name="email" label="Email Address" type="email" required />
-      <TextField name="password" label="Password" type="password" required />
-      <TextField
-        name="website"
-        label="Website"
-        type="url"
-        placeholder="https://"
-      />
-    </FormProvider>
-  );
-}
-
-// With AutoForm
-<AutoForm
-  schema={schema}
-  componentMap={{
-    text: TextField,
-    email: TextField,
-    password: TextField,
-  }}
-  onSubmit={handleSubmit}
-/>;
-```
+It supports the shared props below plus `type`. Use the standalone example
+above inside a `FormProvider`.
 
 ### TextareaField
 
 **Description:** Multi-line text input component.
 
-```typescript
-interface TextareaFieldProps<T extends Record<string, any>, K extends keyof T>
-  extends BaseFieldProps<T, K> {
-  rows?: number;
-  cols?: number;
-  maxLength?: number;
-  minLength?: number;
-  resize?: "none" | "both" | "horizontal" | "vertical";
-}
-
-function TextareaField<T extends Record<string, any>, K extends keyof T>(
-  props: TextareaFieldProps<T, K>
-): JSX.Element;
+```ts
+function TextareaField<T extends Record<string, unknown>, Name extends Path<T>>(
+  props: BaseFieldProps<T, Name> & { rows?: number }
+): React.ReactElement;
 ```
 
-**Usage:**
-
-```typescript
-import { TextareaField } from "el-form-react-components";
-
-function MessageForm() {
-  const form = useForm();
-
-  return (
-    <FormProvider form={form}>
-      <TextareaField
-        name="message"
-        label="Message"
-        rows={4}
-        maxLength={500}
-        placeholder="Enter your message here..."
-        required
-      />
-      <TextareaField name="bio" label="Biography" rows={6} resize="vertical" />
-    </FormProvider>
-  );
-}
-```
+`rows` defaults to `4`. Resize behavior and other native textarea attributes
+are not standalone field API props; style the generated `.el-form-textarea`
+class when needed.
 
 ### SelectField
 
 **Description:** Dropdown selection component.
 
-```typescript
-interface SelectFieldProps<T extends Record<string, any>, K extends keyof T>
-  extends BaseFieldProps<T, K> {
-  options: Array<{ value: string | number; label: string; disabled?: boolean }>;
-  multiple?: boolean;
-  size?: number;
-}
-
-function SelectField<T extends Record<string, any>, K extends keyof T>(
-  props: SelectFieldProps<T, K>
-): JSX.Element;
+```ts
+function SelectField<T extends Record<string, unknown>, Name extends Path<T>>(
+  props: BaseFieldProps<T, Name> & {
+    options: Array<{ value: string; label: string }>;
+  }
+): React.ReactElement;
 ```
 
-**Usage:**
-
-```typescript
-import { SelectField } from "el-form-react-components";
-
-function UserForm() {
-  const form = useForm();
-
-  const countryOptions = [
-    { value: "us", label: "United States" },
-    { value: "ca", label: "Canada" },
-    { value: "uk", label: "United Kingdom" },
-    { value: "de", label: "Germany", disabled: true },
-  ];
-
-  const roleOptions = [
-    { value: "admin", label: "Administrator" },
-    { value: "user", label: "Standard User" },
-    { value: "guest", label: "Guest" },
-  ];
-
-  return (
-    <FormProvider form={form}>
-      <SelectField
-        name="country"
-        label="Country"
-        options={countryOptions}
-        required
-      />
-
-      <SelectField
-        name="roles"
-        label="Roles"
-        options={roleOptions}
-        multiple
-        size={3}
-      />
-    </FormProvider>
-  );
-}
-```
+Use one string value per option. `multiple`, numeric option values, disabled
+options, and `size` are not standalone field API props.
 
 ### FormSwitch & FormCase
 
@@ -217,31 +163,35 @@ for its full signature and examples.
 
 All field components extend the `BaseFieldProps` interface:
 
-```typescript
-interface BaseFieldProps<T extends Record<string, any>, K extends keyof T> {
-  name: K; // Field name (type-safe)
-  label?: string; // Field label
-  placeholder?: string; // Input placeholder
-  className?: string; // CSS class name
-  disabled?: boolean; // Disable the field
-  required?: boolean; // Mark as required
-  helpText?: string; // Help text below field
-  "data-testid"?: string; // Test identifier
+```ts
+interface BaseFieldProps<T extends Record<string, unknown>, Name extends Path<T>> {
+  name: Name;
+  id?: string;
+  label?: string;
+  placeholder?: string;
+  className?: string;
+  disabled?: boolean;
+  required?: boolean;
 }
 ```
+
+`helpText` and arbitrary native control attributes are not built-in standalone
+field props. Add those to a custom component when you need them.
 
 ## Component Factory
 
 ### createField
 
-**Description:** Factory function for creating type-safe field components.
+**Description:** Factory function for a top-level field helper. For nested
+standalone controls, use `TextField`, `TextareaField`, or `SelectField` with a
+dotted `name` instead.
 
 ```typescript
-function createField<T extends Record<string, any>, K extends keyof T>(
+function createField<T extends Record<string, unknown>, K extends keyof T>(
   name: K
 ): FieldHelpers<T, K>;
 
-interface FieldHelpers<T, K> {
+interface FieldHelpers<T, K extends keyof T> {
   name: K;
   getValue: (form: UseFormReturn<T>) => T[K];
   getError: (form: UseFormReturn<T>) => string | undefined;
@@ -254,6 +204,7 @@ interface FieldHelpers<T, K> {
 
 ```typescript
 import { createField } from "el-form-react-components";
+import { useForm } from "el-form-react-hooks";
 
 interface UserData {
   email: string;
@@ -308,11 +259,17 @@ function TypeSafeForm() {
 }
 ```
 
+`createField` intentionally accepts only `keyof T`, so
+`createField<UserData, "profile.email">("profile.email")` is not supported.
+
 ## Custom Field Components
 
 ### Creating Custom Components
 
 You can create custom field components that integrate with El Form's ecosystem:
+The recipes below are application-owned components, not exports from
+`el-form-react-components`; define any extra props, such as `helpText`, in
+their own interface.
 
 ```typescript
 import { useFormContext } from "el-form-react-hooks";
@@ -324,6 +281,7 @@ interface RatingFieldProps<T extends Record<string, any>, K extends keyof T>
   maxRating?: number;
   size?: "small" | "medium" | "large";
   color?: string;
+  helpText?: string;
 }
 
 function RatingField<T extends Record<string, any>, K extends keyof T>({

@@ -28,9 +28,9 @@ describe("FieldComponents a11y", () => {
     fireEvent.change(input, { target: { value: "x" } });
     fireEvent.blur(input);
     const err = await screen.findByRole("alert");
-    expect(err.getAttribute("id")).toBe("email-error");
+    expect(err.id).toBe(input.id + "-error");
     expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(input.getAttribute("aria-describedby")).toBe("email-error");
+    expect(input.getAttribute("aria-describedby")).toBe(err.id);
   });
 });
 

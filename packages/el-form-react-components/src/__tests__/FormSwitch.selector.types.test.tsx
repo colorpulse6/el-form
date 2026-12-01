@@ -112,6 +112,19 @@ describe("FormSwitch anchored selector types", () => {
     expect(ShippingFields).toBeTypeOf("function");
   });
 
+  it("keeps ordinary forms with union-valued fields available inside each case", () => {
+    type LocaleForm = { language: "en" | "es"; displayName: string };
+    const LocaleCase = createFormCase<LocaleForm, "language">();
+    const recipe = <LocaleCase value="es">{form => {
+      expectTypeOf(form.register("displayName").value).toEqualTypeOf<string>();
+      form.handleSubmit(output => {
+        expectTypeOf(output).toEqualTypeOf<LocaleForm>();
+      });
+      return null;
+    }}</LocaleCase>;
+    expect(recipe).toBeTruthy();
+  });
+
   it("rejects generated branch props alongside an explicit selector", () => {
     const recipe = (
       // @ts-expect-error an explicit selector renders FormCase children, not generated branches.

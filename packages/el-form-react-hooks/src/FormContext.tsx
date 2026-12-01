@@ -64,26 +64,12 @@ export function FormProvider<T extends Record<string, any>, Output = T>({
 
   const getState = useCallback(() => latestFormRef.current.formState, []);
 
-  // Stable context value that always exposes the latest form via getter without changing identity
-  const stableContextRef = useRef<{
-    form: UseFormReturn<T, Output>;
-    formId?: string;
-  }>();
-  if (!stableContextRef.current) {
-    const holder: any = {};
-    Object.defineProperty(holder, "form", {
-      get: () => latestFormRef.current,
-      enumerable: true,
-    });
-    Object.defineProperty(holder, "formId", {
-      get: () => formId,
-      enumerable: true,
-    });
-    stableContextRef.current = holder as {
-      form: UseFormReturn<T, Output>;
-      formId?: string;
-    };
-  }
+  // Keep the form getter current without notifying every consumer on each edit.
+  // A new namespace should update labels even for memoized field components.
+  const context = useMemo(() => ({
+    get form() { return latestFormRef.current; },
+    formId,
+  }), [formId]);
   const subscriptionContextValue = useMemo(
     () => ({ subscribe, getState }),
     [subscribe, getState]
@@ -135,7 +121,7 @@ export function FormProvider<T extends Record<string, any>, Output = T>({
   }, [schema]);
 
   return (
-    <FormContext.Provider value={stableContextRef.current as any}>
+    <FormContext.Provider value={context}>
       <SubscriptionContext.Provider value={subscriptionContextValue}>
         <DiscriminatedUnionContext.Provider value={discriminatedUnionValue}>
           {children}
