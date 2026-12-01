@@ -1,5 +1,5 @@
 import React from "react";
-import { type UseFormReturn, useField, useFormContext, useFormSelector, useDiscriminatedUnionContext, shallowEqual } from "el-form-react-hooks";
+import { type Path, type UseFormReturn, useField, useFormContext, useFormSelector, useDiscriminatedUnionContext } from "el-form-react-hooks";
 import type { AutoFormFieldConfig } from "../types";
 import { getDiscriminatedUnionInfo, getNestedValue } from "el-form-core";
 import type { z } from "zod";
@@ -8,17 +8,57 @@ import { DefaultField } from "../DefaultField";
 // Supported primitive discriminator types
 type DiscriminatorPrimitive = string | number | boolean;
 
-// New schema-driven props (preferred)
-type SchemaDrivenProps = {
-  field: string;
+type FormValuesSelector<T extends Record<string, any>> = (
+  values: Partial<T>
+) => DiscriminatorPrimitive | null | undefined;
+
+// Preferred anchored props. `select` is deliberately separate from `field`:
+// the field is a direct, path-safe subscription while the selector can derive
+// a branch value from several editable fields.
+type AnchoredBaseProps<T extends Record<string, any>> = {
+  field: Path<T>;
+  children?: React.ReactNode;
+  schema?: never;
+  on?: never;
+  form?: never;
+};
+
+type SelectedAnchoredProps<T extends Record<string, any>> =
+  AnchoredBaseProps<T> & {
+  select: FormValuesSelector<T>;
+  // Generated branches select their value from field/discriminatorValue; an
+  // explicit selector instead renders the supplied FormCase children.
+  unionOptions?: never;
+  discriminatorValue?: never;
+  renderCase?: never;
+};
+
+type FieldAnchoredProps<T extends Record<string, any>, Output = T> =
+  AnchoredBaseProps<T> & {
+  select?: undefined;
   unionOptions?: Record<string, AutoFormFieldConfig[]>;
   discriminatorValue?: DiscriminatorPrimitive;
   renderCase?: (
     value: DiscriminatorPrimitive,
     fields: AutoFormFieldConfig[],
-    form: UseFormReturn<any>
+    form: UseFormReturn<T, Output>
   ) => React.ReactNode;
-  children?: React.ReactNode; // For back-compat or custom cases
+};
+
+type AnchoredProps<T extends Record<string, any>, Output = T> =
+  | SelectedAnchoredProps<T>
+  | FieldAnchoredProps<T, Output>;
+
+type SchemaProps = {
+  schema: z.ZodTypeAny;
+  field?: string;
+  children?: React.ReactNode;
+  select?: never;
+  unionOptions?: never;
+  discriminatorValue?: never;
+  renderCase?: never;
+  on?: never;
+  form?: never;
 };
 
 // Back-compat props (no narrowing)
@@ -34,12 +74,14 @@ type BackCompatProps<T extends Record<string, any>, Output = T> = {
 };
 
 export type FormSwitchProps<T extends Record<string, any>, Output = T> =
-  | SchemaDrivenProps
+  | AnchoredProps<T, Output>
+  | SchemaProps
   | BackCompatProps<T, Output>;
 
 type InternalFormSwitchProps = {
   schema?: z.ZodTypeAny;
   field?: string;
+  select?: FormValuesSelector<Record<string, any>>;
   unionOptions?: Record<string, AutoFormFieldConfig[]>;
   discriminatorValue?: DiscriminatorPrimitive;
   renderCase?: (
@@ -56,11 +98,7 @@ type DiscriminatedUnionInfo = NonNullable<ReturnType<typeof getDiscriminatedUnio
 function BranchField({ field }: { field: AutoFormFieldConfig }) {
   const { form } = useFormContext();
   const { name } = field;
-  const { value, error, touched } = useFormSelector(state => ({
-    value: getNestedValue(state.values, name),
-    error: state.errors[name] ?? getNestedValue(state.errors, name),
-    touched: state.touched[name] ?? getNestedValue(state.touched, name),
-  }), shallowEqual);
+  const { value, error, touched } = useField(name);
   const registered = form.register(name);
   const Component = field.component ?? DefaultField;
   return (
@@ -162,10 +200,13 @@ const ContextGeneratedFormSwitch = ({ field, children, discriminatedUnionContext
     : <>{children}</>;
 };
 
-const AnchoredFormSwitch = ({ field, children, discriminatedUnionContext }: InternalFormSwitchProps & { field: string; discriminatedUnionContext: ReturnType<typeof useDiscriminatedUnionContext> }) => {
+const AnchoredFormSwitch = ({ field, select, children, discriminatedUnionContext }: InternalFormSwitchProps & { field: string; discriminatedUnionContext: ReturnType<typeof useDiscriminatedUnionContext> }) => {
   const formApi = useFormContext().form;
   validateDiscriminatedUnionField(discriminatedUnionContext, field);
-  const current = useField(field).value as DiscriminatorPrimitive | undefined | null;
+  const current = useFormSelector(state => {
+    const values = state.values as Partial<Record<string, any>>;
+    return select ? select(values) : getNestedValue(values, field);
+  }) as DiscriminatorPrimitive | undefined | null;
   return current == null ? null : <>{renderMatchingCase(children, current, formApi, true)}</>;
 };
 
@@ -187,6 +228,11 @@ const FormSwitchImpl = (props: InternalFormSwitchProps) => {
     return <SchemaFormSwitch field={props.field} unionInfo={unionInfo}>{props.children}</SchemaFormSwitch>;
   }
 
+  // An explicit selector has priority even inside a discriminated-union
+  // provider. Generated modes deliberately cannot accept `select`.
+  if (props.field !== undefined && props.select !== undefined) {
+    return <AnchoredFormSwitch {...props} field={props.field} discriminatedUnionContext={discriminatedUnionContext} />;
+  }
   if (props.field !== undefined && "unionOptions" in props) return <GeneratedFormSwitch {...props} field={props.field} />;
   if (props.field !== undefined && discriminatedUnionContext?.unionMetadata) {
     return <ContextGeneratedFormSwitch {...props} field={props.field} discriminatedUnionContext={discriminatedUnionContext} />;
@@ -200,4 +246,10 @@ const FormSwitchImpl = (props: InternalFormSwitchProps) => {
   return <LegacyContextFormSwitch on={props.on}>{props.children}</LegacyContextFormSwitch>;
 };
 
-export const FormSwitch = React.memo(FormSwitchImpl);
+type FormSwitchComponent = <T extends Record<string, any>, Output = T>(
+  props: FormSwitchProps<T, Output>
+) => React.ReactElement | null;
+
+// React.memo preserves the anchored selector's prop identity at runtime. The
+// cast keeps its public generic call signature, including `<FormSwitch<T>>`.
+export const FormSwitch = React.memo(FormSwitchImpl) as unknown as FormSwitchComponent;

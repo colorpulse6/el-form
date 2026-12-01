@@ -24,7 +24,10 @@ export default function FormSwitchSelectExample() {
           </select>
         </label>
 
-        <FormSwitch on={form.watch("profile.type")} form={form}>
+        <FormSwitch<FormData>
+          field="profile.type"
+          select={values => values.profile?.type}
+        >
           <FormCase value="guest">
             {(f) => (
               <label>

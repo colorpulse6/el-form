@@ -1,9 +1,10 @@
 // Type-level tests for FormSwitch/FormCase discriminated union narrowing
-import { FormSwitch, FormCase } from "el-form-react-components";
+import { createFormCase, FormSwitch } from "el-form-react-components";
 import { useForm, FormProvider } from "el-form-react-hooks";
 
 export default function FormSwitchTypeTests() {
   type FormData = { kind: "a"; aValue: string } | { kind: "b"; bValue: string };
+  const FormDataCase = createFormCase<FormData, "kind">();
 
   const form = useForm<FormData>({
     defaultValues: { kind: "a", aValue: "" },
@@ -12,24 +13,23 @@ export default function FormSwitchTypeTests() {
   // Valid narrowing: register only accepts keys in the current branch
   (() => (
     <FormProvider form={form}>
-      <FormSwitch field="kind">
-        <FormCase value="a">
+      <FormSwitch<FormData> field="kind">
+        <FormDataCase value="a">
           {(f) => {
             f.register("aValue");
+            // @ts-expect-error wrong field in the "a" branch
             f.register("bValue");
-            // Intentionally trying an invalid key here would fail if narrowing is effective.
             return null;
           }}
-        </FormCase>
-        <FormCase<FormData, "kind", "b"> value="b">
+        </FormDataCase>
+        <FormDataCase value="b">
           {(f) => {
             f.register("bValue");
             // @ts-expect-error wrong field in 'b' branch
             f.register("aValue");
-            // Intentionally trying an invalid key here would fail if narrowing is effective.
             return null;
           }}
-        </FormCase>
+        </FormDataCase>
       </FormSwitch>
     </FormProvider>
   ))();
@@ -37,44 +37,21 @@ export default function FormSwitchTypeTests() {
   // Invalid FormCase value should error at compile-time
   (() => (
     <FormProvider form={form}>
-      <FormSwitch field="kind">
-        {<FormCase value="c">{() => null}</FormCase>}
+      <FormSwitch<FormData> field="kind">
+        {/* @ts-expect-error "c" is not a valid kind */}
+        <FormDataCase value="c">{() => null}</FormDataCase>
       </FormSwitch>
     </FormProvider>
   ))();
 
-  // 'values' tuple with out-of-domain value should error at compile-time
+  // A selector must return a primitive case value.
   (() => (
-    <FormProvider form={form}>
-      {
-        // @ts-expect-error values must only include allowed discriminant values
-        <FormSwitch<FormData, "kind"> field="kind" values={["a", "c"] as const}>
-          <FormCase value="a">{() => null}</FormCase>
-        </FormSwitch>
-      }
-    </FormProvider>
-  ))();
-
-  // Duplicate values tuple should be flagged at compile-time
-  (() => (
-    // @ts-expect-error duplicate discriminant values are not allowed
-    <FormSwitch<FormData, "kind", ["a", "a"]>
+    <FormSwitch<FormData>
       field="kind"
-      values={["a", "a"] as const}
+      // @ts-expect-error select must return a primitive case value
+      select={() => ({ kind: "a" })}
     >
-      <FormCase value="a">{() => null}</FormCase>
-    </FormSwitch>
-  ))();
-
-  // Mismatched selector return type should error
-  (() => (
-    // @ts-expect-error select must return the same type as the field path value
-    <FormSwitch<FormData, "kind">
-      field="kind"
-      values={["a", "b"] as const}
-      select={() => 123}
-    >
-      <FormCase value="a">{() => null}</FormCase>
+      <FormDataCase value="a">{() => null}</FormDataCase>
     </FormSwitch>
   ))();
 

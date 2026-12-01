@@ -173,62 +173,45 @@ function UserForm() {
 
 ### FormSwitch & FormCase
 
-**Description:** Components for conditional form rendering based on field values.
+**Description:** Components for rendering one branch from a discriminated form.
 
 ```typescript
-interface FormSwitchProps<T extends Record<string, any>> {
-  // Preferred
-  field?: Path<T>;
-  select?: (state: FormState<T>) => string | number | boolean;
-  // Optional compile-time helpers (recommended)
-  values?: readonly (string | number | boolean)[];
-
-  // Back-compat (deprecated)
-  on?: string | number | boolean | null | undefined;
-  form?: UseFormReturn<T>;
-
-  children: React.ReactNode;
-}
-
-// Note:
-// - The `values` prop is optional. Provide a readonly tuple (`as const`) to enable compile-time duplicate detection and exhaustiveness checks.
-// - Prefer the anchored API (`field` + optional `select`). The legacy `on` + `form` API is deprecated but still supported.
-
-interface FormCaseProps<T extends Record<string, any>> {
-  value: string | number | boolean;
-  children: (form: UseFormReturn<T>) => React.ReactNode;
-}
-
-// SchemaFormCase: Compile-time validated version of FormCase
-interface SchemaFormCaseProps<
-  T extends z.ZodDiscriminatedUnion<any, any>,
-  V extends T["_def"]["discriminator"]["_def"]["values"]
-> {
-  value: V;
-  children: (
-    form: UseFormReturn<z.infer<ExtractUnionMember<T, V>>>
-  ) => React.ReactNode;
+interface AnchoredFormSwitchProps<T extends Record<string, any>> {
+  field: Path<T>;
+  select?: (values: Partial<T>) => string | number | boolean | null | undefined;
+  children?: React.ReactNode;
 }
 ```
 
-**Usage:**
+Existing forms can use the separate legacy `on` and `form` props. Use `createFormCase<T, "discriminator">()` for typed branch callbacks:
 
-```typescript
-import { FormSwitch, FormCase, SchemaFormCase } from "el-form-react-components";
+```tsx
+import { createFormCase, FormSwitch } from "el-form-react-components";
 
-// Runtime validation (flexible)
-<FormSwitch field="userType">
-  <FormCase value="individual">{/* ... */}</FormCase>
-  <FormCase value="business">{/* ... */}</FormCase>
-</FormSwitch>
+type Account =
+  | { kind: "personal"; name: string }
+  | { kind: "business"; company: string };
 
-// Compile-time validation (strict)
-<FormSwitch<typeof personSchema> schema={personSchema}>
-  <SchemaFormCase<typeof personSchema, "student"> value="student">
-    {/* TypeScript prevents invalid values */}
-  </SchemaFormCase>
-</FormSwitch>
+const AccountCase = createFormCase<Account, "kind">();
+
+<FormSwitch<Account> field="kind">
+  <AccountCase value="personal">
+    {form => <input {...form.register("name")} />}
+  </AccountCase>
+  <AccountCase value="business">
+    {form => <input {...form.register("company")} />}
+  </AccountCase>
+</FormSwitch>;
 ```
+
+`select` derives the active primitive from form values. FormSwitch updates when
+that selected result changes. It accepts `null` or `undefined` to render no
+case. Values such as `false` and `0` can select a case. Keep one case per value
+and test the branch changes your application supports.
+
+`SchemaFormCase` is the schema-checked companion when FormSwitch receives a
+Zod discriminated-union `schema`. See [Conditional Rendering](../guides/conditional-rendering)
+for its full signature and examples.
 
 ## Base Field Props
 
