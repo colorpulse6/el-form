@@ -1,4 +1,5 @@
 import React from "react";
+import { clearFieldError, deleteFlatFieldError, dottedFieldName, readFieldMetadata } from "./utils/fieldMetadata";
 import type { ValidatorConfig } from "el-form-core";
 import {
   submissionSchema,
@@ -36,6 +37,12 @@ import {
   isNativeFile,
   isNativeFileList,
 } from "./utils";
+import {
+  ARRAY_METADATA_MUTATION,
+  type ArrayMutation,
+  remapArrayDirtyPaths,
+  remapArrayMetadata,
+} from "./utils/arrayMetadata";
 
 const { useState, useCallback, useRef, useEffect } = React;
 
@@ -248,6 +255,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
   const registerImpl = useCallback(
     (name: string) => {
       const fieldName = name as keyof T;
+      const dottedName = dottedFieldName(name);
       const fieldValue =
         getNestedValue(formStateRef.current?.values || {}, name) ?? "";
       const isCheckbox = typeof fieldValue === "boolean";
@@ -255,7 +263,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
       // Build the latest shouldValidate context (touched + submitted) from the
       // ref so onChange/onBlur read current state, not a stale render closure.
       const validationCtx = (fieldPath: string) => ({
-        fieldTouched: !!getNestedValue(
+        fieldTouched: !!readFieldMetadata(
           formStateRef.current?.touched ?? {},
           fieldPath
         ),
@@ -301,7 +309,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
         dirtyManager.updateFieldDirtyState(name, value, stateOptions.defaultValues);
 
         // Calculate new values first
-        const newValues = name.includes(".")
+        const newValues = dottedName.includes(".")
           ? setNestedValue(formState.values, name, value)
           : { ...formState.values, [name]: value };
 
@@ -317,17 +325,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
           return newFilePreview;
         });
 
-        let newErrors = { ...formState.errors };
-
-        // Clear field error
-        if (name.includes(".")) {
-          const nestedError = getNestedValue(newErrors, name);
-          if (nestedError) {
-            newErrors = setNestedValue(newErrors, name, undefined);
-          }
-        } else {
-          delete newErrors[fieldName];
-        }
+        let newErrors = clearFieldError(formState.errors, name);
 
         // Run Zod validation if configured
         if (validationManager.shouldValidate("onChange", validationCtx(name))) {
@@ -356,8 +354,8 @@ export function useForm<T extends Record<string, any>, Output = T>(
         ref: (
           el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null
         ) => {
-          if (el) fieldRefs.current.set(name as keyof T, el);
-          else fieldRefs.current.delete(name as keyof T);
+          if (el) fieldRefs.current.set(dottedName as keyof T, el);
+          else fieldRefs.current.delete(dottedName as keyof T);
         },
         onChange: async (e: React.ChangeEvent<any>) => {
           const value = (() => {
@@ -395,21 +393,11 @@ export function useForm<T extends Record<string, any>, Output = T>(
           dirtyManager.updateFieldDirtyState(name, value, stateOptions.defaultValues);
 
           setFormState((prev) => {
-            const newValues = name.includes(".")
+            const newValues = dottedName.includes(".")
               ? setNestedValue(prev.values, name, value)
               : { ...prev.values, [name]: value };
 
-            let newErrors = { ...prev.errors };
-
-            // Clear field error
-            if (name.includes(".")) {
-              const nestedError = getNestedValue(newErrors, name);
-              if (nestedError) {
-                newErrors = setNestedValue(newErrors, name, undefined);
-              }
-            } else {
-              delete newErrors[fieldName];
-            }
+            const newErrors = clearFieldError(prev.errors, name);
 
             return {
               ...prev,
@@ -428,7 +416,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
           if (shouldValidateResult) {
             // Use formStateRef.current to avoid stale closure in async validation
             const currentValues = formStateRef.current?.values || {};
-            const updatedValues = name.includes(".")
+            const updatedValues = dottedName.includes(".")
               ? setNestedValue(currentValues, name, value)
               : { ...currentValues, [name]: value };
 
@@ -448,9 +436,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
                 Object.assign(newErrors, result.errors);
               } else {
                 // Clear errors for this field if validation passed
-                if (newErrors[fieldName]) {
-                  delete newErrors[fieldName];
-                }
+                deleteFlatFieldError(newErrors, name);
               }
 
               const isFormValid = Object.values(newErrors).every(
@@ -467,7 +453,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
             // Non-blocking async validation pass (sync-first; engine handles debounce).
             if (validationManager.shouldRunAsync(fieldName, "onChange", result.isValid)) {
               const syncPassed = result.isValid;
-              const latestValues = name.includes(".")
+              const latestValues = dottedName.includes(".")
                 ? setNestedValue(formStateRef.current?.values ?? {}, name, value)
                 : { ...(formStateRef.current?.values ?? {}), [name]: value };
               void runValidating(() =>
@@ -478,7 +464,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
                   if (getNestedValue(formStateRef.current?.values ?? {}, name) !== value) return;
                   setFormState((prev) => {
                     const newErrors: any = { ...prev.errors };
-                    if (syncPassed) { delete newErrors[fieldName]; }
+                    if (syncPassed) deleteFlatFieldError(newErrors, name);
                     Object.assign(newErrors, asyncResult.errors);
                     const isValid = Object.values(newErrors).every((e) => !e);
                     return { ...prev, errors: newErrors, isValid };
@@ -490,7 +476,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
         },
         onBlur: async (_e: React.FocusEvent<any>) => {
           setFormState((prev) => {
-            const newTouched = name.includes(".")
+            const newTouched = dottedName.includes(".")
               ? setNestedValue(prev.touched, name, true)
               : { ...prev.touched, [name]: true };
             return { ...prev, touched: newTouched };
@@ -498,7 +484,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
 
           if (validationManager.shouldValidate("onBlur", validationCtx(name))) {
             const currentState = formStateRef.current!;
-            const blurValue = currentState.values[fieldName];
+            const blurValue = getNestedValue(currentState.values, name);
             const result = await validationManager.validateField(
               fieldName,
               blurValue,
@@ -516,7 +502,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
             // Non-blocking async validation pass on blur.
             if (validationManager.shouldRunAsync(fieldName, "onBlur", result.isValid)) {
               const syncPassed = result.isValid;
-              const latestValues = name.includes(".")
+              const latestValues = dottedName.includes(".")
                 ? setNestedValue(formStateRef.current?.values ?? {}, name, blurValue)
                 : { ...(formStateRef.current?.values ?? {}), [name]: blurValue };
               void runValidating(() =>
@@ -527,7 +513,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
                   if (getNestedValue(formStateRef.current?.values ?? {}, name) !== blurValue) return;
                   setFormState((prev) => {
                     const newErrors: any = { ...prev.errors };
-                    if (syncPassed) { delete newErrors[fieldName]; }
+                    if (syncPassed) deleteFlatFieldError(newErrors, name);
                     Object.assign(newErrors, asyncResult.errors);
                     const isValid = Object.values(newErrors).every((e) => !e);
                     return { ...prev, errors: newErrors, isValid };
@@ -701,8 +687,44 @@ export function useForm<T extends Record<string, any>, Output = T>(
     [defaultValues, formState, dirtyManager]
   );
 
-  // Return the complete UseFormReturn interface - clean and modular!
-  return {
+  // Private bridge for useFieldArray. Keeping value, errors and touched in the
+  // same updater prevents array operations from leaving a parsed error on the
+  // row now occupying an old index. The symbol is deliberately absent from the
+  // public UseFormReturn surface.
+  const mutateArrayWithMetadata = useCallback((path: string, mutation: ArrayMutation) => {
+    setFormState(prev => {
+      const result = mutation(getNestedValue(prev.values, path));
+      const values = setNestedValue(prev.values, path, result.values) as Partial<T>;
+      // State updaters can be replayed by StrictMode. Derive the remap from
+      // `prev`, not the mutable ref, so the same updater is idempotent while
+      // sequential array operations still see the prior updater's result.
+      const dirtyPaths = remapArrayDirtyPaths(
+        new Set(
+          Object.entries(prev.dirtyFields)
+            .filter(([, isDirty]) => isDirty)
+            .map(([dirtyPath]) => dirtyPath)
+        ),
+        path,
+        result.mapIndex
+      );
+      if (deepEqual(getNestedValue(stateOptions.defaultValues, path), result.values)) {
+        dirtyPaths.delete(path);
+      } else {
+        dirtyPaths.add(path);
+      }
+      dirtyFieldsRef.current = dirtyPaths;
+      return {
+        ...prev,
+        values,
+        errors: remapArrayMetadata(prev.errors as Record<string, unknown>, path, result.mapIndex) as FormState<T>["errors"],
+        touched: remapArrayMetadata(prev.touched as Record<string, unknown>, path, result.mapIndex) as FormState<T>["touched"],
+        isDirty: dirtyPaths.size > 0,
+        dirtyFields: Object.fromEntries(Array.from(dirtyPaths, dirtyPath => [dirtyPath, true])),
+      };
+    });
+  }, [stateOptions]);
+
+  const form = {
     register,
     handleSubmit: submitOperations.handleSubmit,
     formState,
@@ -710,6 +732,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
     acceptValues,
     setValue: formStateManager.setValue,
     updateValue: formStateManager.updateValue,
+    [ARRAY_METADATA_MUTATION]: mutateArrayWithMetadata,
     setValues: formStateManager.setValues,
     watch: formStateManager.watch,
     resetValues: formStateManager.resetValues,
@@ -746,5 +769,6 @@ export function useForm<T extends Record<string, any>, Output = T>(
     getFileInfo,
     getFilePreview,
     filePreview,
-  };
+  } satisfies UseFormReturn<T, Output> & { [ARRAY_METADATA_MUTATION]: typeof mutateArrayWithMetadata };
+  return form;
 }

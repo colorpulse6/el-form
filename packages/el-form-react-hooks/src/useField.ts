@@ -1,3 +1,4 @@
+import { readFieldMetadata } from "./utils/fieldMetadata";
 import { useFormSelector } from "./useFormSelector";
 import type { Path, PathValue } from "./types/path";
 import type { FormState } from "./types";
@@ -17,8 +18,8 @@ export function useField<T extends Record<string, any>, Name extends Path<T>>(
       T,
       Name
     >;
-    const error = getNestedValue(s.errors as any, name as any);
-    const touched = getNestedValue(s.touched as any, name as any);
+    const error = readFieldMetadata(s.errors, name);
+    const touched = readFieldMetadata(s.touched, name);
     return { value, error, touched } as FieldSlice<T, Name>;
   };
 

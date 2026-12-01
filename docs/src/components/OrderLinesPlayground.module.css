@@ -1,0 +1,93 @@
+.order {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+
+.editor {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 1fr auto;
+  gap: 0.85rem;
+  padding: 1rem;
+  border: 1px solid var(--ifm-color-emphasis-400);
+  border-radius: 0.5rem;
+}
+
+.editor > legend,
+.line > legend {
+  padding-inline: 0.3rem;
+  font-weight: 650;
+}
+
+.editor > p,
+.line {
+  grid-column: 1 / -1;
+}
+
+.editor > p {
+  margin: 0;
+}
+
+.editor > button {
+  justify-self: start;
+}
+
+.line {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 2fr) minmax(5rem, 1fr) auto;
+  align-items: start;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0.8rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.4rem;
+  font: inherit;
+  color: var(--ifm-font-color-base);
+  background: var(--ifm-background-color);
+  border: 1px solid var(--ifm-color-emphasis-600);
+  border-radius: 0.25rem;
+}
+
+.field [role="alert"] {
+  color: #991b1b;
+}
+
+:global([data-theme="dark"]) .field [role="alert"] {
+  color: #fca5a5;
+}
+
+.actions {
+  display: flex;
+  align-self: end;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.receipt {
+  min-width: 0;
+}
+
+.receipt code {
+  display: block;
+  padding: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

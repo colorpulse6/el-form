@@ -149,6 +149,16 @@ try {
     await generator.getByRole("status").filter({ hasText: "Sample passes the input JSON Schema." }).waitFor();
     await audit("sample checker (" + siteTheme + ")", "accepted", generator);
 
+    await visit("/playground?example=order-lines", siteTheme);
+    const order = page.getByRole("form", { name: "Order editor" });
+    const quantity = order.getByRole("textbox", { name: "Quantity" });
+    await quantity.waitFor();
+    await audit("order lines (" + siteTheme + ")", "initial", order);
+    await quantity.fill("bad");
+    await order.getByRole("button", { name: "Submit order" }).click();
+    await order.getByRole("alert").waitFor();
+    await audit("order lines (" + siteTheme + ")", "invalid quantity", order);
+
     await visit("/docs/guides/react-query", siteTheme);
     const reservation = page.locator("section").filter({ has: page.getByRole("heading", { name: "Reservation editor" }) });
     const seats = reservation.getByRole("textbox", { name: "Seats" });

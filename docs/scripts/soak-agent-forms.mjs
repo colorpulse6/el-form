@@ -8,6 +8,7 @@ import {
   scaffoldForm,
   validateFields,
 } from "el-form-mcp/scaffold";
+import { checkOrderLines } from "./check-order-lines.mjs";
 import { startDocsPreview } from "./preview-built-docs.mjs";
 
 const args = new Map();
@@ -69,7 +70,7 @@ const report = {
   },
   cycles: 0,
   elapsedSamples: { first: null, latest: null, largestBetweenChecksMs: 0 },
-  scenarios: { agent: 0, portableSample: 0, transform: 0, query: 0, reload: 0 },
+  scenarios: { agent: 0, portableSample: 0, transform: 0, orderLines: 0, query: 0, reload: 0 },
   generatedApis: { autoform: 0, useform: 0 },
   autoFormThemes: Object.fromEntries(SCAFFOLD_THEMES.map(theme => [theme, 0])),
   samples: [],
@@ -279,6 +280,13 @@ try {
       await assertTransformCycle(transformPage, cycle);
       activePage = queryPage;
       await assertQueryCycle(queryPage, cycle);
+      if (cycle === 1 || cycle % remountEvery === 0) {
+        activePage = transformPage;
+        await transformPage.goto(preview.origin + "/playground?example=order-lines");
+        await checkOrderLines(transformPage, cycle);
+        report.scenarios.orderLines += 1;
+        await transformPage.goto(preview.origin + "/playground?example=schema-transforms");
+      }
       if (cycle % remountEvery === 0) {
         activePage = agentPage;
         await agentPage.reload();

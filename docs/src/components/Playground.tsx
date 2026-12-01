@@ -4,6 +4,7 @@ import useIsBrowser from "@docusaurus/useIsBrowser";
 import { useLocation } from "@docusaurus/router";
 import { PLAYGROUND_EXAMPLES, exampleForLocation, exampleLink } from "../sandboxes/registry";
 import { TransformPlayground } from "./TransformPlayground";
+import { OrderLinesPlayground } from "./OrderLinesPlayground";
 import { AgentPlayground } from "./AgentPlayground";
 import styles from "./Playground.module.css";
 
@@ -41,6 +42,8 @@ export function Playground() {
           </Suspense>
         ) : example.view === "transform" ? (
           <TransformPlayground />
+        ) : example.view === "order-lines" ? (
+          <OrderLinesPlayground />
         ) : (
           <AgentPlayground />
         )}

@@ -1,5 +1,6 @@
 import { FormState, UseFormReturn } from "../types";
 import { ValidationManager } from "./validation";
+import { clearFieldError, deleteFlatFieldError, setFieldMetadata } from "./fieldMetadata";
 import { getNestedValue } from "el-form-core";
 import type { Path } from "../types/path";
 
@@ -11,8 +12,8 @@ type TriggerName<T extends Record<string, any>> = keyof T | Path<T>;
  */
 
 export interface ErrorManagementManager<T extends Record<string, any>> {
-  clearErrors: (name?: keyof T) => void;
-  setError: <Name extends keyof T>(name: Name, error: string) => void;
+  clearErrors: (name?: TriggerName<T>) => void;
+  setError: <Name extends TriggerName<T>>(name: Name, error: string) => void;
   trigger: UseFormReturn<T>["trigger"];
 }
 
@@ -42,25 +43,20 @@ export function createErrorManagementManager<T extends Record<string, any>>(
 
   return {
     // Clear errors
-    clearErrors: (name?: keyof T) => {
+    clearErrors: (name?: TriggerName<T>) => {
       setFormState((prev) => {
-        if (name) {
-          const newErrors = { ...prev.errors };
-          delete newErrors[name];
-          return { ...prev, errors: newErrors };
+        if (name !== undefined) {
+          return { ...prev, errors: clearFieldError(prev.errors, name) };
         }
         return { ...prev, errors: {} };
       });
     },
 
     // Set error
-    setError: <Name extends keyof T>(name: Name, error: string) => {
+    setError: <Name extends TriggerName<T>>(name: Name, error: string) => {
       setFormState((prev) => ({
         ...prev,
-        errors: {
-          ...prev.errors,
-          [name]: error,
-        },
+        errors: setFieldMetadata(prev.errors, name, error),
         isValid: false,
       }));
     },
@@ -141,7 +137,7 @@ export function createErrorManagementManager<T extends Record<string, any>>(
           const errors: Record<string, string | undefined> = { ...prev.errors };
           for (const { name, r } of results) {
             if (!r.isValid) Object.assign(errors, r.errors);
-            else delete errors[String(name)];
+            else deleteFlatFieldError(errors, name);
           }
           return {
             ...prev,
@@ -183,7 +179,7 @@ export function createErrorManagementManager<T extends Record<string, any>>(
       setFormState((prev) => {
         const errors: Record<string, string | undefined> = { ...prev.errors };
         if (!finalValid) Object.assign(errors, finalErrors);
-        else delete errors[String(nameOrNames)];
+        else deleteFlatFieldError(errors, fieldName);
         return {
           ...prev,
           errors: errors as FormState<T>["errors"],

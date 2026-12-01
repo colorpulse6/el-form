@@ -275,6 +275,16 @@ const { fields, append, remove } = useFieldArray<MyForm, "items">({ name: "items
 ```
 
 --------------------------------------------------------------------------------
+## Submit repeated order lines
+
+The MCP scaffold takes flat field descriptions. For repeatable rows request the
+field-arrays topic and use useFieldArray with a custom form. Give React the stable
+field.id and use the current index for the input name, such as lines.0.quantity.
+A text input can retain "003" while useForm({ schema }) submits the parsed number 3.
+The local order editor exercises adding, moving, removing and correcting a line.
+https://elform.dev/playground?example=order-lines
+
+--------------------------------------------------------------------------------
 ## Reactive external values (props / server data)
 
 `useForm({ values })` re-syncs the form whenever the `values` object's content

@@ -95,6 +95,16 @@ In custom forms, associate the error element with its input using aria-described
 For a reactive value, error and touched state, use useField inside the provider. For a component intended to work outside a provider, pass its form or field props explicitly.`,
   },
   {
+    key: "field-arrays",
+    title: "Repeating rows and order line items with useFieldArray",
+    content: `To add, remove, reorder or edit repeated rows, use a custom form and useFieldArray under a FormProvider. The scaffold accepts flat field descriptions. For nested line items define the object and array schema directly. Call useForm({ schema, defaultValues }) so input rows can hold strings while the submit callback receives parsed numbers.
+
+Use fields.map((field, index) => ...) with key={field.id}. Register the current index as a dotted path, for example "lines.0.quantity". Use a text input with inputMode="numeric" to retain "003" in the editor. Place a useField subscription at the row input to read its value, touched state and error.
+
+Acceptance example: add a line with quantity "00", move it before a line containing "003", and submit. Expect quantities [0, 3] in order and a total of 3. Reject "three" at the correct row, focus its input and verify the corrected submission. In MCP diagnostics an issue for the first quantity has path ["lines", 0, "quantity"].
+Example: https://elform.dev/docs/guides/array-fields#submit-parsed-line-items`,
+  },
+  {
     key: "field-types",
     title: "Field types",
     content: `The scaffold tool supports text, email, password, number, textarea, checkbox, select, date, url and tel. Each field has a unique flat name. Supply select choices as an array of strings in the options property. Generated passwords require eight Unicode code points. A required checkbox accepts either boolean value. Add a consent rule in your application when it must be true.

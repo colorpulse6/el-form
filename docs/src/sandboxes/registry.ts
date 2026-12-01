@@ -10,7 +10,7 @@ type PlaygroundExample = {
   label: string;
   description: string;
 } & (
-  | { kind: "local"; view: "transform" | "generator" }
+  | { kind: "local"; view: "transform" | "generator" | "order-lines" }
   | { kind: "sandpack"; files: SandpackFiles }
 );
 
@@ -22,6 +22,10 @@ export const PLAYGROUND_EXAMPLES: PlaygroundExample[] = [
   {
     id: "agent-scaffold", kind: "local", view: "generator", label: "Form generator",
     description: "Generate a React component and a submission test. Check sample data against its input schema.",
+  },
+  {
+    id: "order-lines", kind: "local", view: "order-lines", label: "Order lines",
+    description: "Edit and reorder line items, then submit their parsed quantities and total.",
   },
   {
     id: "useform", kind: "sandpack", label: "useForm",

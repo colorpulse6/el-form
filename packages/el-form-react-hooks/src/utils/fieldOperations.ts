@@ -1,7 +1,11 @@
 import { FormState, FieldState } from "../types";
+import { clearFieldError, dottedFieldName, readFieldMetadata, setFieldMetadata } from "./fieldMetadata";
 import { DirtyStateManager } from "./dirtyState";
 import { setNestedValue } from "el-form-core";
 import { getNestedValue } from "el-form-core";
+import type { Path } from "../types/path";
+
+type FieldName<T extends Record<string, any>> = keyof T | Path<T>;
 
 /**
  * Field operations utilities for form state management
@@ -15,12 +19,12 @@ export interface FieldOperationsManager<T extends Record<string, any>> {
   hasErrors: () => boolean;
   getErrorCount: () => number;
   markAllTouched: () => void;
-  markFieldTouched: (name: string) => void;
-  markFieldUntouched: (name: string) => void;
+  markFieldTouched: (name: FieldName<T>) => void;
+  markFieldUntouched: (name: FieldName<T>) => void;
   getDirtyFields: () => Partial<Record<keyof T, boolean>>;
   getTouchedFields: () => Partial<Record<keyof T, boolean>>;
-  resetField: <Name extends keyof T>(name: Name) => void;
-  getFieldState: <Name extends keyof T>(name: Name) => FieldState;
+  resetField: <Name extends FieldName<T>>(name: Name) => void;
+  getFieldState: <Name extends FieldName<T>>(name: Name) => FieldState;
   isDirty: <Name extends keyof T>(name?: Name) => boolean;
 }
 
@@ -48,12 +52,12 @@ export function createFieldOperationsManager<T extends Record<string, any>>(
     },
 
     isFieldTouched: (name: string): boolean => {
-      const touched = getNestedValue(formState.touched as any, name);
+      const touched = readFieldMetadata(formState.touched, name);
       return Boolean(touched);
     },
 
     isFieldValid: (name: string): boolean => {
-      const err = getNestedValue(formState.errors as any, name);
+      const err = readFieldMetadata(formState.errors, name);
       return !err;
     },
 
@@ -76,20 +80,16 @@ export function createFieldOperationsManager<T extends Record<string, any>>(
       });
     },
 
-    markFieldTouched: (name: string): void => {
+    markFieldTouched: (name: FieldName<T>): void => {
       setFormState((prev) => {
-        const newTouched = name.includes(".")
-          ? setNestedValue(prev.touched, name, true)
-          : { ...prev.touched, [name]: true };
+        const newTouched = setFieldMetadata(prev.touched, name, true);
         return { ...prev, touched: newTouched };
       });
     },
 
-    markFieldUntouched: (name: string): void => {
+    markFieldUntouched: (name: FieldName<T>): void => {
       setFormState((prev) => {
-        const newTouched = name.includes(".")
-          ? setNestedValue(prev.touched, name, false)
-          : { ...prev.touched, [name]: false };
+        const newTouched = setFieldMetadata(prev.touched, name, false);
         return { ...prev, touched: newTouched };
       });
     },
@@ -126,19 +126,17 @@ export function createFieldOperationsManager<T extends Record<string, any>>(
       return { ...formState.touched };
     },
 
-    resetField: <Name extends keyof T>(name: Name) => {
+    resetField: <Name extends FieldName<T>>(name: Name) => {
       // Remove field from dirty tracking
       dirtyManager.removeDirtyField(String(name));
 
       setFormState((prev) => {
-        const newValues = { ...prev.values };
-        (newValues as any)[name] = (options.defaultValues as any)[name];
-
-        const newErrors = { ...prev.errors };
-        delete newErrors[name];
-
-        const newTouched = { ...prev.touched };
-        delete newTouched[name];
+        const nested = typeof name === "string" && dottedFieldName(name).includes(".");
+        const newValues = nested
+          ? setNestedValue(prev.values, dottedFieldName(name as string), getNestedValue(options.defaultValues, dottedFieldName(name as string)))
+          : { ...prev.values, [name]: (options.defaultValues as any)[name] };
+        const newErrors = clearFieldError(prev.errors, name);
+        const newTouched = clearFieldError(prev.touched, name);
 
         return {
           ...prev,
@@ -150,14 +148,14 @@ export function createFieldOperationsManager<T extends Record<string, any>>(
       });
     },
 
-    getFieldState: <Name extends keyof T>(name: Name): FieldState => ({
+    getFieldState: <Name extends FieldName<T>>(name: Name): FieldState => ({
       isDirty: dirtyManager.checkFieldIsDirty(
-        name,
-        formState.values[name],
-        (options.defaultValues as any)[name]
+        name as keyof T,
+        typeof name === "string" ? getNestedValue(formState.values, name) : formState.values[name],
+        typeof name === "string" ? getNestedValue(options.defaultValues, name) : (options.defaultValues as any)[name]
       ),
-      isTouched: Boolean(formState.touched[name]),
-      error: formState.errors[name],
+      isTouched: Boolean(readFieldMetadata(formState.touched, name)),
+      error: readFieldMetadata(formState.errors, name) as string | undefined,
     }),
 
     // Check if form/field is dirty

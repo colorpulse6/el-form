@@ -157,7 +157,7 @@ export interface UseFormReturn<T extends Record<string, any>, Output = T> {
   resetValues: (values?: Partial<T>) => void;
 
   // Field state queries
-  getFieldState: <Name extends keyof T>(name: Name) => FieldState;
+  getFieldState: <Name extends keyof T | Path<T>>(name: Name) => FieldState;
   isDirty: <Name extends keyof T>(name?: Name) => boolean;
   getDirtyFields: () => Partial<Record<keyof T, boolean>>;
   getTouchedFields: () => Partial<Record<keyof T, boolean>>;
@@ -171,8 +171,8 @@ export interface UseFormReturn<T extends Record<string, any>, Output = T> {
 
   // Bulk operations
   markAllTouched: () => void;
-  markFieldTouched: (name: string) => void;
-  markFieldUntouched: (name: string) => void;
+  markFieldTouched: <Name extends keyof T | Path<T>>(name: Name) => void;
+  markFieldUntouched: <Name extends keyof T | Path<T>>(name: Name) => void;
 
   // Validation control
   trigger: {
@@ -180,8 +180,8 @@ export interface UseFormReturn<T extends Record<string, any>, Output = T> {
     <Name extends keyof T | Path<T>>(name: Name): Promise<boolean>; // Validate specific field
     <Name extends keyof T | Path<T>>(names: Name[]): Promise<boolean>; // Validate multiple fields
   };
-  clearErrors: (name?: keyof T) => void;
-  setError: <Name extends keyof T>(name: Name, error: string) => void;
+  clearErrors: <Name extends keyof T | Path<T>>(name?: Name) => void;
+  setError: <Name extends keyof T | Path<T>>(name: Name, error: string) => void;
 
   // Focus management
   setFocus: <Name extends keyof T>(

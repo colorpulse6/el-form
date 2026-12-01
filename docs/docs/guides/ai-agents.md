@@ -115,3 +115,8 @@ it("requires a valid email before it delivers the invitation", async () => {
 If the application adds a transform, check its result in this last assertion. For example, a seats field edited as `"3"` can submit the number `3`. A JSON Schema sample check cannot execute your Zod transform or confirm that the callback ran. [Schema inputs and outputs](../api/use-form.md#schema)
 
 Report the generated API and theme, which samples passed or failed, and the actual callback payload. A reviewer can reproduce that behavior with the same sample. [What a generated form test proves](./testing-generated-forms.md)
+
+
+## Build a form with repeated rows
+
+The scaffold accepts flat field descriptions. For an order with editable line items, request the `field-arrays` topic and build a custom form with `useFieldArray`. Use a stable row ID for the React key and a dotted index in the registered field name. Explain errors with the path array, for example `["lines", 0, "quantity"]`. Verify that a failed row gets focus, a repaired quantity submits as a number and a moved row keeps its draft. [Parsed line items example](./array-fields.md#submit-parsed-line-items)

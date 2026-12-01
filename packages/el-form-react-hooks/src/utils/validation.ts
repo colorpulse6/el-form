@@ -3,6 +3,7 @@ import {
   ValidatorConfig,
   ValidatorEvent,
 } from "el-form-core";
+import { dottedFieldName, readFieldMetadata } from "./fieldMetadata";
 import { parseSubmission, type SubmissionSchema } from "./submissionSchema";
 import type { FormErrors } from "../types/errors";
 
@@ -189,11 +190,12 @@ export function createValidationManager<T extends Record<string, any>, Output = 
         );
 
         // Extract any field-specific errors from form validation
-        if (!formResult.isValid && formResult.errors[String(fieldName)]) {
+        const fieldError = !formResult.isValid && readFieldMetadata(formResult.errors, fieldKey);
+        if (fieldError) {
           result = {
             isValid: false,
             errors: {
-              [String(fieldName)]: formResult.errors[String(fieldName)],
+              [dottedFieldName(fieldKey)]: fieldError,
             },
           };
         }
@@ -207,8 +209,8 @@ export function createValidationManager<T extends Record<string, any>, Output = 
         : validators[`${eventType}Async`] === schema;
       if (result.isValid && schema && validators[eventType] !== schema && !schemaInAsyncRule) {
         const parsed = await parseSubmission(schema, formValues);
-        const error = parsed.success ? undefined : parsed.errors[fieldName];
-        if (error !== undefined) return { isValid: false, errors: { [fieldKey]: error } };
+        const error = parsed.success ? undefined : readFieldMetadata(parsed.errors, fieldKey);
+        if (error !== undefined) return { isValid: false, errors: { [dottedFieldName(fieldKey)]: error } };
       }
 
       return result;
@@ -331,8 +333,9 @@ export function createValidationManager<T extends Record<string, any>, Output = 
           validators,
           event
         );
-        if (!formResult.isValid && formResult.errors[fieldKey]) {
-          result = { isValid: false, errors: { [fieldKey]: formResult.errors[fieldKey] } };
+        const fieldError = !formResult.isValid && readFieldMetadata(formResult.errors, fieldKey);
+        if (fieldError) {
+          result = { isValid: false, errors: { [dottedFieldName(fieldKey)]: fieldError } };
         }
       }
 

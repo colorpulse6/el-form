@@ -107,7 +107,7 @@ Detail lives in the linked docs.
 **User-proposed:**
 
 - [x] **Sandboxes / interactive playground**, December 1 local branch. The playground embeds
-      local schema-transform and MCP field-generator examples alongside the five editable
+      local schema-transform, parsed order-line and MCP field-generator examples alongside the five editable
       Sandpack starters. The same local examples appear in the [useForm](docs/docs/guides/use-form.md)
       and [agent](docs/docs/guides/ai-agents.md) guides.
 - [x] **React Query integration**, December 1 local branch. The optional
@@ -140,7 +140,7 @@ Detail lives in the linked docs.
 ([`strategy/2026-06-09-agent-first-positioning.md`](docs/superpowers/strategy/2026-06-09-agent-first-positioning.md)):
 
 - [x] **D1 — Agent-first development** implemented on the December 1 local branch.
-      The MCP generates typed forms and a portable input schema, checks examples and returns field-level repair suggestions.
+      The MCP generates typed forms, optional runnable tests and a portable input schema. It checks samples, suggests field-level repairs and serves bundled references as Markdown resources.
       The [agent walkthrough](docs/docs/guides/ai-agents.md) exercises an invalid invitation and a valid submission.
       The earlier path performance change is tracked under A.
 - [x] **D2 — Preset AutoForm styles**, December 1 local branch. The React package

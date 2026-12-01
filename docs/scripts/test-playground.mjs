@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium, firefox, webkit } from "playwright";
+import { checkOrderLines } from "./check-order-lines.mjs";
 import { startDocsPreview } from "./preview-built-docs.mjs";
 
 const name = process.argv[2] ?? "chromium";
@@ -122,6 +123,13 @@ async function checkPlayground(width, height) {
     await heading.filter({ hasText: "Form generator" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, "page overflows its viewport");
 
+    await examples.getByRole("link", { name: "Order lines" }).click();
+    await checkOrderLines(page);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, "order editor overflows the viewport");
+    await page.goto(preview.origin + "/docs/guides/array-fields");
+    await page.getByRole("button", { name: "Submit order" }).click();
+    await page.getByRole("status").filter({ hasText: '"totalUnits": 2' }).waitFor();
+
     // The docs embed uses the same locally built components and real handlers.
     await page.goto(preview.origin + "/docs/guides/use-form");
     await page.getByText("Try the schema transform", { exact: true }).click();
@@ -133,7 +141,7 @@ async function checkPlayground(width, height) {
     await page.getByLabel("Generated TypeScript component").waitFor();
     assert.deepEqual(pageErrors, [], "browser runtime errors");
     assert.deepEqual([...new Set(remoteRequests.filter(host => /sandpack|codesandbox/.test(host)))], [], "local examples started an external sandbox");
-    console.log(`PASS ${name} ${width}×${height} • parsed and invalid submits, generator errors, schema, clipboard, history and both inline guides`);
+    console.log(`PASS ${name} ${width}×${height} • parsed and invalid submits, generator errors, schema, clipboard, history, parsed order lines and all three inline guides`);
   } finally {
     await context.close();
   }

@@ -21,6 +21,7 @@ const tasks: Array<[query: string, topic: string, maximumRank: number]> = [
   ["setError / clearErrors", "error-handling", 1],
   ["useForm({ schema }) transform output", "schema-transforms", 1],
   ["el_form_build_and_verify", "agent-workflow", 1],
+  ["How do I reorder repeating line items with useFieldArray?", "field-arrays", 1],
   ["How can I run the generated submission test in my application?", "agent-workflow", 1],
 ];
 
