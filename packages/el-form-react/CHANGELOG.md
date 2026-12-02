@@ -1,5 +1,35 @@
 # el-form-react
 
+## 5.0.0
+
+### Major Changes
+
+- 7fd3b5b: Infer editable input and parsed submission types from a Zod schema. All submit paths await the schema and pass its output to the callback. Forms that previously parsed their data again in the callback can remove that second parse. Additional async schema rules now block invalid submissions.
+
+  If you explicitly provided only the editable type for a transforming schema, remove that type argument to infer both sides, or supply `<z.input<typeof schema>, z.output<typeof schema>>` with `schema`. A form without a transforming schema can keep its single type argument.
+
+### Patch Changes
+
+- 14c096d: Restore React 16.8+ compatibility for the core React packages while keeping modern optional packages on React 18+.
+- Updated dependencies [3e671a6]
+- Updated dependencies [6aef07c]
+- Updated dependencies [65ec9b6]
+- Updated dependencies [8bca06e]
+- Updated dependencies [e082aa8]
+- Updated dependencies [9118e41]
+- Updated dependencies [40ed1da]
+- Updated dependencies [72b9b13]
+- Updated dependencies [7fd3b5b]
+- Updated dependencies [9537cf9]
+- Updated dependencies [14c096d]
+- Updated dependencies [14c096d]
+- Updated dependencies [8fa3e81]
+- Updated dependencies [6b57c58]
+- Updated dependencies [1968a60]
+  - el-form-react-components@5.0.0
+  - el-form-react-hooks@4.0.0
+  - el-form-core@2.3.5
+
 ## 4.1.18
 
 ### Patch Changes
