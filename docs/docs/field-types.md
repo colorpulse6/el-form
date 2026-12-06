@@ -1,6 +1,6 @@
 ---
 title: Field Types
-description: Reference of supported El Form field types (text, number, select, checkbox, radio, date, array) and how Zod, Yup, or Valibot schemas map to inputs.
+description: Reference of El Form AutoForm field types (text, email, number, select, checkbox, date, array, and more) and how Zod schemas map to React inputs.
 keywords:
   - field types
   - form field mapping
@@ -26,6 +26,7 @@ type automatically. You can always override the choice per field.
 | `z.boolean()` | Checkbox |
 | `z.enum([...])` | Select dropdown |
 | `z.date()` | Date input |
+| `z.discriminatedUnion(...)` | Branch selector + conditional fields |
 | `z.array(...)` | Dynamic array fields |
 | `z.object({...})` | Nested form section |
 
@@ -52,7 +53,7 @@ const schema = z.object({
 The full set of `type` values you can set on a field is:
 
 `text`, `email`, `password`, `number`, `textarea`, `select`, `checkbox`,
-`date`, `url`, `array`.
+`date`, `url`, `tel`, `array`, `discriminatedUnion`.
 
 ## Overriding the type
 
