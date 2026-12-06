@@ -40,8 +40,6 @@ const JSON_LD = {
       downloadUrl: "https://www.npmjs.com/package/el-form-react",
       softwareHelp: "https://elform.dev/docs/intro",
       license: "https://opensource.org/licenses/MIT",
-      programmingLanguage: "TypeScript",
-      codeRepository: "https://github.com/colorpulse6/el-form",
       isAccessibleForFree: true,
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
       author: {
@@ -49,6 +47,15 @@ const JSON_LD = {
         name: "Nichalas Barnes",
         url: "https://nichalasbarnes.com",
       },
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://elform.dev/#source",
+      name: "El Form",
+      codeRepository: "https://github.com/colorpulse6/el-form",
+      programmingLanguage: "TypeScript",
+      license: "https://opensource.org/licenses/MIT",
+      targetProduct: { "@id": "https://elform.dev/#software" },
     },
   ],
 };

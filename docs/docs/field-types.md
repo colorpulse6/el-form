@@ -1,6 +1,6 @@
 ---
 title: Field Types
-description: Reference of every field type El Form supports—text, number, select, checkbox, radio, date, array and more—and how your Zod, Yup or Valibot schema maps to the right input.
+description: Reference of supported El Form field types (text, number, select, checkbox, radio, date, array) and how Zod, Yup, or Valibot schemas map to inputs.
 keywords:
   - field types
   - form field mapping

@@ -1,7 +1,7 @@
 ---
 sidebar_position: 7
 title: FAQ
-description: Answers to common questions about El Form—how it compares to React Hook Form and Formik, installation, TypeScript support, validation libraries, styling and customization.
+description: "Frequently asked questions about El Form: comparisons with React Hook Form and Formik, installation, TypeScript, validators, and styling."
 keywords:
   - el form faq
   - react form questions
