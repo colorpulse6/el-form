@@ -1,7 +1,8 @@
 ---
 sidebar_position: 5
-title: El Form vs React Hook Form, Formik & TanStack Form
-description: An honest comparison of El Form with React Hook Form, Formik, TanStack Form, and Final Form — feature matrix, trade-offs, and when to pick each React form library.
+title: Compare React Form Libraries
+sidebar_label: Comparison
+description: Compare El Form with React Hook Form, Formik, TanStack Form, and Final Form across features, trade-offs, and schema-driven workflows.
 keywords:
   - react hook form alternative
   - el form vs react hook form

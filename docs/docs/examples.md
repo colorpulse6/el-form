@@ -1,7 +1,7 @@
 ---
 sidebar_position: 6
 title: Examples
-description: Practical, copy-paste example forms built with El Form—registration, login, contact, multi-step, profile editing and dynamic array fields, all type-safe and validated with Zod.
+description: "Copy-paste React form examples with El Form: login, registration, contact, multi-step, profile editing, and dynamic arrays validated with Zod."
 keywords:
   - form examples
   - el form examples

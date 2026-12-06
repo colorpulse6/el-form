@@ -18,29 +18,6 @@ const config: Config = {
     elFormVersions: getElFormVersions(path.resolve(__dirname, "../packages")),
   },
 
-  // Structured data so search engines and LLMs can classify El Form as a
-  // developer tool. Rendered into <head> on every page.
-  headTags: [
-    {
-      tagName: "script",
-      attributes: { type: "application/ld+json" },
-      innerHTML: JSON.stringify({
-        "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        name: "El Form",
-        applicationCategory: "DeveloperApplication",
-        operatingSystem: "Web, Node.js",
-        description:
-          "TypeScript-first React form library with schema-driven AutoForm generation and a flexible useForm hook. Works with Zod, Yup, and Valibot.",
-        url: "https://elform.dev",
-        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-        license: "https://opensource.org/licenses/MIT",
-        programmingLanguage: "TypeScript",
-        codeRepository: "https://github.com/colorpulse6/el-form",
-      }),
-    },
-  ],
-
   // Set the production url of your site here
   url: "https://elform.dev",
   // Set the /<baseUrl>/ pathname under which your site is served

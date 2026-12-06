@@ -1,6 +1,6 @@
 ---
 title: Changelog
-description: Release notes and version history for El Form across all packages—new features, fixes and breaking changes, following semantic versioning and the Keep a Changelog format.
+description: Release notes and version history for El Form packages, tracking new features, bug fixes, and breaking changes with semantic versioning.
 keywords:
   - el form changelog
   - release notes
