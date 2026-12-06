@@ -51,6 +51,7 @@
     "@docusaurus/types": "3.8.0",
     "@testing-library/react": "^14.1.2",
     "axe-core": "4.10.3",
+    "@types/node": "^22.0.0",
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
     "jsdom": "^24.0.0",
