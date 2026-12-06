@@ -14,7 +14,7 @@ import "../components/landing/landing.css";
 
 const TITLE = "El Form — Elegant React forms, with or without the boilerplate";
 const DESCRIPTION =
-  "A TypeScript-first React form library. Generate a complete, validated form from a schema with AutoForm — or take full control with the useForm hook. Bring Zod, Yup, Valibot, a custom validator, or none.";
+  "TypeScript-first React form library. Generate validated forms with AutoForm or build custom flows with useForm. Works with Zod, Yup, or Valibot.";
 
 // Structured data so search engines treat elform.dev/ as the canonical site +
 // the El Form software entity (helps the homepage rank for "el form" over the
@@ -40,6 +40,8 @@ const JSON_LD = {
       downloadUrl: "https://www.npmjs.com/package/el-form-react",
       softwareHelp: "https://elform.dev/docs/intro",
       license: "https://opensource.org/licenses/MIT",
+      programmingLanguage: "TypeScript",
+      codeRepository: "https://github.com/colorpulse6/el-form",
       isAccessibleForFree: true,
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
       author: {

@@ -14,7 +14,7 @@ export function Hero() {
             TypeScript-first React forms
           </span>
           <h1 className="reveal" data-d="2">
-            Elegant React forms,
+            Elegant React forms,{" "}
             <br />
             <span className="it">with</span> or <span className="ac">without</span> the boilerplate.
           </h1>
