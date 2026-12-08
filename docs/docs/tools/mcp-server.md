@@ -1,6 +1,6 @@
 ---
 title: MCP server
-description: Connect a coding agent to El Form documentation, typed form generation and local schema validation over stdio.
+description: Connect AI coding agents to El Form's stdio MCP server for live docs lookup, typed React form scaffolding, and local Zod schema validation.
 ---
 
 # MCP server

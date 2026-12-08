@@ -6,7 +6,7 @@ export default function PlaygroundPage(): JSX.Element {
   return (
     <Layout
       title="Playground"
-      description="Try schema transforms, generate a typed React form, or edit working El Form examples."
+      description="Interactive El Form playground: test Zod schema transforms, generate typed React forms, preview themes, and edit live working form examples."
     >
       <main className="container margin-vert--lg">
         <Link to="/docs/intro">← Back to docs</Link>

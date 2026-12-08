@@ -1,7 +1,7 @@
 ---
 sidebar_position: 2
 title: AutoForm Guide
-description: Learn how to generate fully functional, styled React forms from Zod schemas using El Form's AutoForm component.
+description: Generate typed, styled React forms automatically from Zod schemas with El Form's AutoForm component, including custom fields and grid layouts.
 keywords:
   - autoform
   - el form autoform

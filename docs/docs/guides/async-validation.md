@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 title: Async Validation Guide
-description: Implement debounced server-side and asynchronous field validation with El Form using fieldValidators and async hooks.
+description: Implement debounced server-side and asynchronous field validation in React forms with El Form using fieldValidators, async rules, and hooks.
 keywords:
   - async validation
   - debounced validation
