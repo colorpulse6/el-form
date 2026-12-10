@@ -1,6 +1,6 @@
 ---
 title: Using El Form with AI agents
-description: Generate an invitation form, check its schema against examples, and test what the user actually submits.
+description: "Guide to scaffolding El Form forms with AI coding agents: generate an invitation form, validate its schema, and test submitted form payloads."
 ---
 
 import { AgentPlayground } from "@site/src/components/AgentPlayground";

@@ -1,7 +1,7 @@
 ---
 sidebar_position: 8
 title: Conditional Rendering (FormSwitch)
-description: Render the matching discriminated-union form branch with FormSwitch and FormCase.
+description: Render discriminated-union form branches in React with El Form's FormSwitch and FormCase components, with full Zod type inference and validation.
 keywords:
   - conditional form rendering
   - discriminated union forms

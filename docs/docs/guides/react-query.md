@@ -1,7 +1,7 @@
 ---
 sidebar_position: 3
 title: React Query
-description: Load records, keep form edits during refreshes, and save parsed values with TanStack Query and El Form.
+description: Integrate El Form with TanStack Query to load server records, preserve in-progress edits across refetches, and save validated form values.
 keywords:
   - tanstack query form
   - react query form
