@@ -195,7 +195,7 @@ const config: Config = {
         },
       ],
 
-      copyright: `Copyright © ${new Date().getFullYear()} Nichalas Barnes and El Form contributors. MIT licensed. <a href="/copyright.html">Copyright and licensing</a>.`,
+      copyright: `Copyright © ${new Date().getFullYear()}. Built by <a href="https://nichalasbarnes.com/">Nichalas Barnes</a> and El Form contributors. MIT licensed. <a href="/copyright.html">Copyright and licensing</a>.`,
     },
   } satisfies Preset.ThemeConfig,
 };

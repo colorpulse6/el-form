@@ -1,0 +1,24 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.colorpulse6/el-form-mcp",
+  "title": "El Form",
+  "description": "MCP server for El Form docs, React form scaffolding, and local schema checks.",
+  "websiteUrl": "https://elform.dev",
+  "repository": {
+    "url": "https://github.com/colorpulse6/el-form",
+    "source": "github",
+    "subfolder": "packages/el-form-mcp"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "el-form-mcp",
+      "version": "0.2.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

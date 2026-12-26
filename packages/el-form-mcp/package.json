@@ -2,6 +2,7 @@
   "name": "el-form-mcp",
   "version": "0.2.0",
   "description": "Model Context Protocol (MCP) server that exposes El Form docs and code generation to AI agents.",
+  "mcpName": "io.github.colorpulse6/el-form-mcp",
   "type": "module",
   "main": "dist/index.js",
   "exports": {
