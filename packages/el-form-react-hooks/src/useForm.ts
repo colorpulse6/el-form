@@ -132,6 +132,8 @@ export function useForm<T extends Record<string, any>, Output = T>(
   const [filePreview, setFilePreview] = useState<
     Partial<Record<keyof T, string | null>>
   >({});
+  // The file whose preview is still loading, by field path.
+  const pendingPreviews = useRef(new Map<string, File>());
 
   // Tracks in-flight validations. `isValidating` is true while the counter is
   // non-zero. The onChange/onBlur keystroke paths wrap ONLY their async pass
@@ -318,54 +320,45 @@ export function useForm<T extends Record<string, any>, Output = T>(
           }
         }
 
-        // Generate preview for single file
-        let preview: string | null = null;
-        if (isNativeFile(value)) {
-          preview = await getFilePreview(value);
-        }
-
-        // Use extracted utility for dirty state
+        // Store the file before any waiting. Reading a preview or checking a
+        // schema takes time, and the user can edit or submit meanwhile.
         dirtyManager.updateFieldDirtyState(name, value, stateOptions.defaultValues);
+        setFormState((prev) => ({
+          ...prev,
+          values: setNestedValue(prev.values, name, value),
+          errors: clearFieldError(prev.errors, name),
+          ...dirtyManager.statePatch(),
+        }));
+        setFilePreview((prev) => ({ ...prev, [fieldName]: null }));
+        pendingPreviews.current.delete(name);
 
-        // Calculate new values first
-        const newValues = dottedName.includes(".")
-          ? setNestedValue(formState.values, name, value)
-          : { ...formState.values, [name]: value };
-
-        // Update file preview separately
-        setFilePreview((prevPreviews) => {
-          const newFilePreview = { ...prevPreviews };
-          if (preview !== undefined) {
-            newFilePreview[fieldName] = preview;
-          } else if (!value) {
-            // Clear preview if no file
-            delete newFilePreview[fieldName];
-          }
-          return newFilePreview;
-        });
-
-        let newErrors = clearFieldError(formState.errors, name);
+        if (isNativeFile(value)) {
+          pendingPreviews.current.set(name, value);
+          void getFilePreview(value).then((preview) => {
+            // Another selection, a removal or a reset has replaced this request.
+            if (pendingPreviews.current.get(name) !== value) return;
+            pendingPreviews.current.delete(name);
+            setFilePreview((prev) => ({ ...prev, [fieldName]: preview }));
+          });
+        }
 
         // Run Zod validation if configured
         if (validationManager.shouldValidate("onChange", validationCtx(name))) {
           const validationResult = await validationManager.validateField(
             fieldName,
             value,
-            newValues,
+            setNestedValue(formStateRef.current?.values ?? {}, name, value),
             "onChange"
           );
 
           if (!validationResult.isValid) {
-            newErrors = { ...newErrors, ...validationResult.errors };
+            setFormState((prev) =>
+              getNestedValue(prev.values, name) === value
+                ? { ...prev, errors: { ...prev.errors, ...validationResult.errors } }
+                : prev
+            );
           }
         }
-
-        setFormState((prev) => ({
-          ...prev,
-          values: newValues,
-          errors: newErrors,
-          ...dirtyManager.statePatch(),
-        }));
       };
 
       const baseProps = {
@@ -621,6 +614,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
         });
       } else {
         // Clear all files
+        pendingPreviews.current.delete(name);
         formStateManager.setValue(name, null);
 
         // Clear all previews for this field
@@ -637,6 +631,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
   const clearFiles = useCallback(
     (name: string) => {
       const fieldName = name as keyof T;
+      pendingPreviews.current.delete(name);
       formStateManager.setValue(name, null);
 
       setFilePreview((prev) => {
@@ -701,6 +696,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
       });
 
       // Clear file previews on reset
+      pendingPreviews.current.clear();
       setFilePreview({});
     },
     [defaultValues, formState, dirtyManager]
