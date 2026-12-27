@@ -86,6 +86,9 @@ describe("editing while an image preview loads", () => {
     ["clearFiles", () => form.clearFiles("photo")],
     ["removeFile", () => form.removeFile("photo")],
     ["reset", () => form.reset()],
+    ["resetValues", () => form.resetValues()],
+    ["resetField", () => form.resetField("photo")],
+    ["setValue", () => form.setValue("photo", null)],
   ])("does not bring back a file after %s", async (_name, discard) => {
     render(<PhotoForm />);
     pick(image("a.png"));
@@ -94,6 +97,18 @@ describe("editing while an image preview loads", () => {
     expect(form.formState.values.photo).toBeNull();
     expect(form.formState.isDirty).toBe(false);
     expect(form.filePreview.photo ?? null).toBeNull();
+  });
+
+  it("shows a preview only while its file is the field's value", async () => {
+    render(<PhotoForm />);
+    pick(image("a.png"));
+    await finish("a.png");
+    const { photo } = form.formState.values;
+    expect(form.filePreview.photo).toBe(urlFor("a.png"));
+    act(() => form.addFile("photo", image("b.png")));
+    expect(form.filePreview.photo).toBeUndefined();
+    act(() => form.setValue("photo", photo as File));
+    expect(form.filePreview.photo).toBe(urlFor("a.png"));
   });
 
   it("drops the previous preview as soon as another file is chosen", async () => {

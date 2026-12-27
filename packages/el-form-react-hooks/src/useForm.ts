@@ -44,7 +44,7 @@ import {
   remapArrayMetadata,
 } from "./utils/arrayMetadata";
 
-const { useState, useCallback, useRef, useEffect } = React;
+const { useState, useCallback, useRef, useEffect, useMemo } = React;
 // Layout effects run only for committed browser renders; SSR falls back to a
 // passive effect so React 16.8 server rendering does not warn.
 const useCommittedEffect = typeof window === "undefined" ? useEffect : React.useLayoutEffect;
@@ -129,11 +129,20 @@ export function useForm<T extends Record<string, any>, Output = T>(
   });
 
   // Separate state for file previews
-  const [filePreview, setFilePreview] = useState<
-    Partial<Record<keyof T, string | null>>
+  // Each preview remembers its file. It is exposed only while that file is still
+  // the field's value, however the value was changed.
+  const [previews, setPreviews] = useState<
+    Record<string, { file: unknown; url: string | null }>
   >({});
-  // The file whose preview is still loading, by field path.
-  const pendingPreviews = useRef(new Map<string, File>());
+  const filePreview = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(previews)
+          .filter(([path, { file }]) => getNestedValue(formState.values, path) === file)
+          .map(([path, { url }]) => [path, url])
+      ) as Partial<Record<keyof T, string | null>>,
+    [previews, formState.values]
+  );
 
   // Tracks in-flight validations. `isValidating` is true while the counter is
   // non-zero. The onChange/onBlur keystroke paths wrap ONLY their async pass
@@ -329,17 +338,15 @@ export function useForm<T extends Record<string, any>, Output = T>(
           errors: clearFieldError(prev.errors, name),
           ...dirtyManager.statePatch(),
         }));
-        setFilePreview((prev) => ({ ...prev, [fieldName]: null }));
-        pendingPreviews.current.delete(name);
+        setPreviews((prev) => ({ ...prev, [name]: { file: value, url: null } }));
 
         if (isNativeFile(value)) {
-          pendingPreviews.current.set(name, value);
-          void getFilePreview(value).then((preview) => {
-            // Another selection, a removal or a reset has replaced this request.
-            if (pendingPreviews.current.get(name) !== value) return;
-            pendingPreviews.current.delete(name);
-            setFilePreview((prev) => ({ ...prev, [fieldName]: preview }));
-          });
+          void getFilePreview(value).then((url) =>
+            // Another selection, a removal or a reset may have replaced this one.
+            setPreviews((prev) =>
+              prev[name]?.file === value ? { ...prev, [name]: { file: value, url } } : prev
+            )
+          );
         }
 
         // Run Zod validation if configured
@@ -588,10 +595,21 @@ export function useForm<T extends Record<string, any>, Output = T>(
     [formStateManager, formState.values]
   );
 
+  const clearFiles = useCallback(
+    (name: string) => {
+      formStateManager.setValue(name, null);
+      setPreviews((prev) => {
+        const updated = { ...prev };
+        delete updated[name];
+        return updated;
+      });
+    },
+    [formStateManager]
+  );
+
   const removeFile = useCallback(
     (name: string, index?: number) => {
       const currentValue = getNestedValue(formState.values, name);
-      const fieldName = name as keyof T;
 
       if (
         typeof index === "number" &&
@@ -601,46 +619,11 @@ export function useForm<T extends Record<string, any>, Output = T>(
         const files = Array.from(currentValue);
         files.splice(index, 1);
         formStateManager.setValue(name, files);
-
-        // Clear preview for the removed file
-        setFilePreview((prev) => {
-          const currentPreviews = prev[fieldName];
-          if (Array.isArray(currentPreviews)) {
-            const updatedPreviews = [...currentPreviews];
-            updatedPreviews.splice(index, 1);
-            return { ...prev, [fieldName]: updatedPreviews };
-          }
-          return prev;
-        });
       } else {
-        // Clear all files
-        pendingPreviews.current.delete(name);
-        formStateManager.setValue(name, null);
-
-        // Clear all previews for this field
-        setFilePreview((prev) => {
-          const updated = { ...prev };
-          delete updated[fieldName];
-          return updated;
-        });
+        clearFiles(name);
       }
     },
-    [formStateManager, formState.values]
-  );
-
-  const clearFiles = useCallback(
-    (name: string) => {
-      const fieldName = name as keyof T;
-      pendingPreviews.current.delete(name);
-      formStateManager.setValue(name, null);
-
-      setFilePreview((prev) => {
-        const updated = { ...prev };
-        delete updated[fieldName];
-        return updated;
-      });
-    },
-    [formStateManager]
+    [formStateManager, formState.values, clearFiles]
   );
 
   const acceptValues = useCallback<UseFormReturn<T, Output>["acceptValues"]>(
@@ -696,8 +679,7 @@ export function useForm<T extends Record<string, any>, Output = T>(
       });
 
       // Clear file previews on reset
-      pendingPreviews.current.clear();
-      setFilePreview({});
+      setPreviews({});
     },
     [defaultValues, formState, dirtyManager]
   );
