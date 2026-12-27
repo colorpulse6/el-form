@@ -1,5 +1,12 @@
 # el-form-react-query
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [f9c47b2]
+  - el-form-react-hooks@4.0.1
+
 ## 0.2.0
 
 ### Minor Changes

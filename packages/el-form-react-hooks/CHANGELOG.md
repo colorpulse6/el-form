@@ -1,5 +1,11 @@
 # el-form-react-hooks
 
+## 4.0.1
+
+### Patch Changes
+
+- f9c47b2: Store a picked file immediately instead of after its image preview loads. Edits made while a preview loads are no longer lost, a submit includes the file, a newer selection is not replaced by an older one, and a file removed or reset during loading stays removed.
+
 ## 4.0.0
 
 ### Major Changes
