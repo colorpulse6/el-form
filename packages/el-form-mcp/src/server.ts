@@ -10,7 +10,8 @@ import { KNOWLEDGE, OVERVIEW, getTopic, listTopics, searchKnowledge, type Topic 
 import { fieldSpecInputSchema, fieldsToJsonSchema, scaffoldForm, SCAFFOLD_THEMES, type ScaffoldTheme, validateFields } from "./scaffold.js";
 import { scaffoldVerification } from "./scaffold-verification.js";
 import { explainErrors, type AgentIssue } from "./diagnostics.js";
-import { checkSchema, issuesFromAjv } from "./schema-check.js";
+import { checkSchemaBounded } from "./bounded-check.js";
+import { issuesFromAjv } from "./schema-check.js";
 
 const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
 const emptyInput = { type: "object", properties: {}, additionalProperties: false } as const;
@@ -155,7 +156,7 @@ function requestErrors(issues: AgentIssue[]): CallToolResult {
   return result({ issues }, JSON.stringify({ issues }), true);
 }
 
-function callTool(name: string, args: Record<string, unknown>): CallToolResult {
+async function callTool(name: string, args: Record<string, unknown>): Promise<CallToolResult> {
   const check = checkArguments.get(name);
   if (!check) throw new McpError(ErrorCode.InvalidParams, "Unknown tool: " + name);
   if (name === "el_form_get_topic" && typeof args.topic === "string") {
@@ -202,8 +203,10 @@ function callTool(name: string, args: Record<string, unknown>): CallToolResult {
       if (!verification) return result(data, component);
       return result(data, component + "\n\n" + verification.testFileName + "\n```tsx\n" + verification.testSource + "\n```");
     }
-    case "el_form_validate_schema":
-      return result({ ...checkSchema(args.schema, args.sample) });
+    case "el_form_validate_schema": {
+      const check = await checkSchemaBounded(args.schema, args.sample);
+      return check.completed ? result({ ...check.result }) : requestErrors([check.issue]);
+    }
     case "el_form_explain_validation_error": {
       const explanation = explainErrors(args);
       return explanation.ok ? result({ issues: explanation.issues }) : requestErrors(explanation.issues);

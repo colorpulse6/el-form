@@ -38,7 +38,7 @@ export function SignupForm() {
 ```
 
 - **Machine-readable docs:** [elform.dev/llms.txt](https://elform.dev/llms.txt) · [elform.dev/llms-full.txt](https://elform.dev/llms-full.txt)
-- **MCP server**. Connect the published server with `npx el-form-mcp`. The local development build also checks sample data and explains validation issues. [Server setup](./packages/el-form-mcp) · [Build and verify a form with an agent](./docs/docs/guides/ai-agents.md)
+- **MCP server**. Connect it with `npx -y el-form-mcp` to look up the API, generate typed forms, check sample data and explain validation issues. [Server setup](./packages/el-form-mcp) · [Build and verify a form with an agent](./docs/docs/guides/ai-agents.md)
 
 ## 🆕 What's New in 3.11.0
 
