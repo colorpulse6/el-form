@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { checkSchemaBounded } from "../bounded-check.js";
 import { createServer } from "../server.js";
 import type { ScaffoldVerification } from "../scaffold-verification.js";
 
@@ -212,6 +213,34 @@ describe("agent verification workflow", () => {
     expect(message.type === "text" && message.text).toContain("An order form");
     expect(message.type === "text" && message.text).toContain("el_form_validate_schema");
     expect(message.type === "text" && message.text).toContain("response.structuredContent");
+  });
+});
+
+describe("schema checks that cannot finish", () => {
+  const check = (args: Record<string, unknown>) =>
+    client.callTool({ name: "el_form_validate_schema", arguments: args });
+
+  it("stops catastrophic patterns while other requests are still answered", async () => {
+    let settled = false;
+    const slow = check({ schema: { type: "string", pattern: "^(a+)+$" }, sample: "a".repeat(40) + "!" })
+      .finally(() => { settled = true; });
+    const overview = await client.callTool({ name: "el_form_overview", arguments: {} });
+    expect(overview.isError).toBeFalsy();
+    expect(settled).toBe(false);
+
+    const stopped = await slow;
+    expect(stopped.isError).toBe(true);
+    expect(stopped.structuredContent).toMatchObject({ issues: [expect.objectContaining({ code: "check_timeout" })] });
+
+    const next = await check({ schema: { type: "string", pattern: "^a+$" }, sample: "aaa" });
+    expect(next.structuredContent).toEqual({ valid: true, stage: "sample", issues: [] });
+  }, 20_000);
+
+  it("reports a check that crashes instead of failing the server", async () => {
+    let sample: unknown = {};
+    for (let depth = 0; depth < 20_000; depth++) sample = { child: sample };
+    const crashed = await checkSchemaBounded({ properties: { child: { $ref: "#" } } }, sample);
+    expect(crashed).toMatchObject({ completed: false, issue: { code: "check_failed" } });
   });
 });
 

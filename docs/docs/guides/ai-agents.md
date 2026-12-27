@@ -11,7 +11,7 @@ Give the agent a concrete acceptance test. For a team invitation, the person ent
 
 ## Discover the installed tools
 
-Connect the local server using the [MCP setup guide](../tools/mcp-server.md). Ask the client to list its tools and prompts. Servers with the verification tools offer the prompt `el_form_build_and_verify`. Pass this task to the prompt:
+Connect the server using the [MCP setup guide](../tools/mcp-server.md). Ask the client to list its tools and prompts. Servers with the verification tools offer the prompt `el_form_build_and_verify`. Pass this task to the prompt:
 
 > Build a dark invitation form for an email and a role. Allow owner and member. Show a field error when the email is invalid. Submit a valid invitation to a callback. Verify the payload.
 

@@ -149,7 +149,7 @@ Additional field config keys include label, placeholder, colSpan, required, clas
   {
     key: "schema-transforms",
     title: "Schema input and parsed output",
-    content: `With P8, register, watch, setValue and defaultValues use the schema input type. handleSubmit, AutoForm onSubmit and the data in a successful submitAsync() result use the parsed output.
+    content: `register, watch, setValue and defaultValues use the schema input type. handleSubmit, AutoForm onSubmit and the data in a successful submitAsync() result use the parsed output.
 
   const schema = z.object({ seats: z.string().regex(/^\\d+$/).transform(Number) });
   const form = useForm({ schema, defaultValues: { seats: "2" } });
@@ -165,10 +165,12 @@ A schema can add or remove keys, return a scalar, or transform asynchronously. T
   {
     key: "react-query",
     title: "Edit a TanStack Query record",
-    content: `In the local workspace, import QueryForm from el-form-react-query and render it inside a TanStack Query v5 QueryClientProvider. Supply query options, schema, toValues and save. toValues maps the server record to schema input. The save callback receives parsed output and returns the complete saved record.
+    content: `Install the adapter with TanStack Query v5.
+  npm install el-form-react-query @tanstack/react-query
+Import QueryForm from el-form-react-query and render it inside a TanStack Query v5 QueryClientProvider. Supply query options, schema, toValues and save. toValues maps the server record to schema input. The save callback receives parsed output and returns the complete saved record.
 ## Map a server record to editable values before saving
 Render a native form with the provided handleSubmit and form.register. toValues maps a fetched server record, including server-only fields, into editable schema input before the user edits it. The save callback receives parsed output and returns the canonical saved record after the mutation. The query key identifies the record being edited. Refreshes preserve dirty fields by default. Display a save failure from mutation.error and allow the user to retry.
-Test a failing parse, a successful parsed save, and a refetch during editing. See the runnable reservation example in docs/docs/guides/react-query.md. This package is available on the local roadmap branch.`,
+Test a failing parse, a successful parsed save, and a refetch during editing. See the runnable reservation example at https://elform.dev/docs/guides/react-query.`,
   },
   {
     key: "agent-workflow",

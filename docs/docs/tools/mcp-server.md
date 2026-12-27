@@ -1,6 +1,6 @@
 ---
 title: MCP server
-description: Connect AI coding agents to El Form's stdio MCP server for live docs lookup, typed React form scaffolding, and local Zod schema validation.
+description: Connect AI coding agents to El Form's stdio MCP server for bundled docs lookup, typed React form scaffolding, and local JSON Schema checks.
 ---
 
 # MCP server
@@ -9,25 +9,20 @@ description: Connect AI coding agents to El Form's stdio MCP server for live doc
 
 ## Connect a client
 
-A client that supports stdio can start the published package with `npx -y el-form-mcp`. For the features under development in this checkout, build the local package:
-
-```sh
-pnpm install --frozen-lockfile
-pnpm --filter el-form-mcp build
-```
-
-Use the absolute path to that build in the client's configuration. For clients that accept `mcpServers`, use:
+The server needs Node 18 or later. For clients that accept `mcpServers`, use:
 
 ```json
 {
   "mcpServers": {
     "el-form": {
-      "command": "node",
-      "args": ["/absolute/path/to/el-form/packages/el-form-mcp/dist/index.js"]
+      "command": "npx",
+      "args": ["-y", "el-form-mcp"]
     }
   }
 }
 ```
+
+Other stdio clients can start the server with `npx -y el-form-mcp`. To work on the server itself, see [Development](https://github.com/colorpulse6/el-form/tree/main/packages/el-form-mcp#development).
 
 The executable exchanges MCP messages over standard input and output. Use the client's tool list to discover what its installed version offers.
 
@@ -55,7 +50,7 @@ The two stages deliberately retain their standards-based format semantics. For e
 
 Set `includeTest: true` to receive a `verification` object. Save `code` under its `moduleFileName` and `verification.testSource` under its `testFileName` in the same directory. Type-check these files in your project and run the test with Vitest, jsdom and React Testing Library. The test checks the rendered callback against `validSample`. Where the scaffold supplies a rejecting case it also returns `invalidSample` for replay. If your application adds rules, add a test for the corresponding application behavior.
 
-The default API is `autoform`. The local build supports `default`, `minimal`, `dark`, `card`, `inline` and `dense`. Choose `useform` without a theme for custom input markup.
+The default API is `autoform`. AutoForm supports the themes `default`, `minimal`, `dark`, `card`, `inline` and `dense`. Choose `useform` without a theme for custom input markup.
 
 ## Attach a bundled topic
 
@@ -74,7 +69,7 @@ The URI for this guide is `el-form://reference/schema-transforms`. Its Markdown 
 
 ## Replay a portable check in a browser
 
-The playground’s **Check sample data** panel calls the same checker as `el_form_validate_schema`. Paste a JSON sample, check it and repair any reported fields. In an app using the local package, import the checker directly:
+The playground’s **Check sample data** panel calls the same checker as `el_form_validate_schema`. Paste a JSON sample, check it and repair any reported fields. In your own app, import the checker directly:
 
 ```ts
 import { checkSchema } from "el-form-mcp/validate";
@@ -90,5 +85,7 @@ The function checks JSON Schema and returns the same `valid`, `stage` and `issue
 The checker uses JSON Schema Draft 2020-12 by default and supports explicitly declared Draft-07. Use local definitions for references. Samples keep their original types. Omit `sample` to check the schema alone. A JSON `null` in `sample` is a value to validate.
 
 A completed check can return `valid: false`. Inspect `stage` to find out whether the schema or sample needs repair. Malformed tool arguments set `isError: true`. Both report issues with `path`, `code`, `message` and `suggestion`. An empty path refers to the root. The path `["lines", 0, "quantity"]` refers to the first row's quantity.
+
+The tool stops a check that runs for more than five seconds and returns `isError: true` with the code `check_timeout`. The `checkSchema` function has no time limit, so do not pass it untrusted patterns on a thread you need.
 
 Use the [invitation form walkthrough](../guides/ai-agents.md) for a complete generation, repair and submit test. The [machine-readable reference](/llms-full.txt) also works in clients without MCP.

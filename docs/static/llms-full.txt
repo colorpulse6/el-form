@@ -307,7 +307,7 @@ apart).
 --------------------------------------------------------------------------------
 ## Schema transforms
 
-On the P8 implementation, form state uses the schema's input type. Passing a
+Form state uses the schema's input type. Passing a
 schema to useForm or AutoForm makes its parsed output available on valid submission.
 
 ```tsx

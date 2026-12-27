@@ -16,10 +16,10 @@ import { QueryFormExample } from '@site/src/components/examples/QueryFormExample
 
 `el-form-react-query` connects a record query to an El Form submission without making either package own your server API. `QueryForm` loads one record, turns it into editable input values, then gives `save` the schema's parsed output.
 
-This package is currently an unreleased workspace package on the December 1, 2026 local roadmap branch. In this repository, add it to an application workspace alongside the dependencies it needs.
+Install it with TanStack Query v5:
 
 ```sh
-pnpm --filter your-app add "el-form-react-query@workspace:*" @tanstack/react-query@^5
+npm install el-form-react-query @tanstack/react-query zod
 ```
 
 The adapter is optional. It declares TanStack Query and React as peer dependencies. This example uses a Zod schema for parsed submissions.

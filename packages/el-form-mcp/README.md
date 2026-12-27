@@ -4,26 +4,20 @@ Connect a coding agent to El Form's bundled reference, React form generator and 
 
 ## Run the server
 
-Use `npx -y el-form-mcp` for the published version. To try this checkout, build the local package and use the absolute path to its executable:
-
-```sh
-pnpm install --frozen-lockfile
-pnpm --filter el-form-mcp build
-node packages/el-form-mcp/dist/index.js
-```
-
-A client with an `mcpServers` configuration can start it directly:
+The server needs Node 18 or later. Add it to a client with an `mcpServers` configuration:
 
 ```json
 {
   "mcpServers": {
     "el-form": {
-      "command": "node",
-      "args": ["/absolute/path/to/el-form/packages/el-form-mcp/dist/index.js"]
+      "command": "npx",
+      "args": ["-y", "el-form-mcp"]
     }
   }
 }
 ```
+
+For other stdio clients, use the command `npx -y el-form-mcp`.
 
 ## Attach a reference
 
@@ -91,7 +85,11 @@ The [form generator playground](https://elform.dev/playground?example=agent-scaf
 
 ## Development
 
+To run a local build, point your client's `command` at `node` and pass the absolute path to `packages/el-form-mcp/dist/index.js` in `args`.
+
 ```sh
+pnpm install --frozen-lockfile
+pnpm --filter el-form-mcp build
 pnpm --filter el-form-mcp type-check
 pnpm --filter el-form-mcp lint
 pnpm --filter el-form-mcp test
