@@ -246,6 +246,13 @@ describe("schema checks that cannot finish", () => {
 
 describe("published documentation contracts", () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+  it("keeps the registry metadata in step with the npm package", () => {
+    const { name, version, mcpName } = JSON.parse(read("../../package.json"));
+    expect(JSON.parse(read("../../server.json"))).toMatchObject({
+      name: mcpName, version, packages: [{ registryType: "npm", identifier: name, version }],
+    });
+  });
+
   const documents = [
     read("../../README.md"),
     read("../../../../docs/docs/tools/mcp-server.md"),

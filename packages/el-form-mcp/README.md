@@ -99,17 +99,19 @@ pnpm --filter el-form-mcp test
 
 The official [MCP Registry](https://registry.modelcontextprotocol.io/) lists this server as `io.github.colorpulse6/el-form-mcp`. Metadata lives in `server.json` next to this package. Ownership of the npm package is proven with the `mcpName` field in `package.json`; that field must be present on the published npm version before the registry will accept it.
 
-1. Ensure `package.json` includes `"mcpName": "io.github.colorpulse6/el-form-mcp"` and that `server.json` `name`, `version`, and `packages[0].version` match the package version you are releasing.
-2. Release that version to npm (for example via the usual changesets flow). Confirm `mcpName` appears on the published package, e.g. `npm view el-form-mcp@<version> mcpName`.
-3. Install the publisher CLI ([releases](https://github.com/modelcontextprotocol/registry/releases) or `brew install mcp-publisher`), then from this directory:
+The release workflow does this for you:
+
+1. Merging the "Version Packages" pull request publishes the new version to npm. That pull request also updates the versions in `server.json`.
+2. The `mcp-registry` job then publishes `server.json`, unless the registry already lists that version. It signs in with GitHub OIDC, so it needs no stored token.
+
+If the job fails, rerun it. A published version cannot be changed, so an edit to the other `server.json` fields reaches the registry with the next release.
+
+To publish by hand, install the [publisher CLI](https://github.com/modelcontextprotocol/registry/releases) (`brew install mcp-publisher`), pull the released commit, and run this in the package directory:
 
 ```sh
-mcp-publisher validate
 mcp-publisher login github
 mcp-publisher publish
 ```
-
-Later releases: bump the version in `package.json` and the matching fields in `server.json` together, publish the npm package first (still including `mcpName`), then run `mcp-publisher publish` again for the new version.
 
 ## License
 

@@ -21,7 +21,7 @@
     "changeset": "changeset",
     "changeset:add": "changeset add",
     "changeset:status": "changeset status",
-    "changeset:version": "changeset version",
+    "changeset:version": "changeset version && node scripts/sync-mcp-server-version.mjs",
     "changeset:publish": "changeset publish",
     "release:prepare": "pnpm lint && pnpm test && pnpm build:packages",
     "release:check": "pnpm release:prepare && changeset publish --dry-run",
