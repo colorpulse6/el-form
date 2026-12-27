@@ -93,7 +93,7 @@ The form-level validator receives the whole form under value. For state manageme
   {
     key: "error-handling",
     title: "Error handling",
-    content: `El Form exposes field errors as strings. A form-level schema issue appears at errors.form. Use a typed field key when assigning a server-side error. Call form.setFocus("email") to move focus to a registered input after a failed server request.
+    content: `El Form exposes field errors as strings. A form-level schema issue appears at errors.form. To show an error returned by your server, put it on the field with form.setError and a typed field key. Call form.setFocus("email") to move focus to a registered input after a failed server request.
 
   const form = useForm({ defaultValues: { email: "" } });
   form.setError("email", "This email is already taken");
@@ -163,6 +163,289 @@ Keep dates, booleans, currency and prices in the input shape the controls can ed
 A schema can add or remove keys, return a scalar, or transform asynchronously. The editable state keeps its original shape after submission. An invalid parse calls the error path. useForm also accepts an explicit Standard Schema v1 parser, including Yup and Valibot, for transformed output. AutoForm reads Zod field metadata. Use a real submit test to verify the parsed result.`,
   },
   {
+    key: "form-state",
+    title: "Form state: dirty, touched and submit status",
+    content: `form.formState holds values, errors, touched, dirtyFields, isDirty, isValid, isValidating, isSubmitting, isSubmitted, isSubmitSuccessful and submitCount. Errors are strings. Nested errors and dirtyFields use flat path keys, for example dirtyFields["profile.name"]. For one field, call form.getFieldState("profile.name") to get isDirty, isTouched and error.
+
+## Unsaved changes and saving a new baseline
+isDirty compares the current values with the defaults. After a save, call form.acceptValues(saved) to make the saved record the new default. form.reset() returns to the defaults. form.reset({ values }) shows other values, but later edits are still compared with the original defaults.
+
+\`\`\`tsx
+import { useForm } from "el-form-react-hooks";
+import { z } from "zod";
+
+const schema = z.object({
+  profile: z.object({ name: z.string().min(1, "Enter a name") }),
+});
+type Profile = z.output<typeof schema>;
+
+export function ProfileForm({ save }: { save: (data: Profile) => Promise<Profile> }) {
+  const form = useForm({ schema, defaultValues: { profile: { name: "Ada" } } });
+  const { formState } = form;
+  const name = form.getFieldState("profile.name");
+
+  return (
+    <form onSubmit={form.handleSubmit(async (data) => form.acceptValues(await save(data)))} noValidate>
+      <label>Name <input {...form.register("profile.name")} /></label>
+      {name.error && <p role="alert">{name.error}</p>}
+      {formState.isDirty && <p>Unsaved changes</p>}
+      <button type="button" onClick={() => form.reset()}>Discard</button>
+      <button type="submit" disabled={!formState.isDirty || formState.isSubmitting}>Save</button>
+    </form>
+  );
+}
+\`\`\`
+
+## Why a submit button stays disabled
+isValid and canSubmit start as false, because nothing has been checked yet. In the default onSubmit mode they stay false until a submit or form.trigger() passes. Do not disable the submit button with !isValid or !canSubmit in that mode. Use isSubmitting. After a check on one field, isValid means that there are no known errors, not that every field was checked.
+
+## Snapshots and changed values
+form.getChanges() returns only the changed values. form.getSnapshot() and form.restoreSnapshot(snapshot) save and restore values, errors and touched state for undo or a draft. Files do not survive JSON storage.`,
+  },
+  {
+    key: "performance",
+    title: "Performance: useWatch, useField and useFormSelector",
+    content: `The component that calls useForm re-renders on every edit. For a large form, put fields in child components under a FormProvider and wrap them in React.memo. Each child subscribes to only what it reads. Without React.memo, the parent still re-renders the children.
+
+## Choose a subscription hook
+useWatch<Values, "plan">("plan") returns a value. useWatch also takes an array of paths, or no argument for all values.
+useField<Values, "email">("email") returns value, error and touched for one path.
+useFormSelector((state) => state.isDirty) returns any derived slice of form state. Pass shallowEqual as the second argument when the selector builds a new object or array.
+All three need a FormProvider. Outside a provider, use form.watch("plan"), which re-renders with the component that calls useForm.
+
+\`\`\`tsx
+import { memo } from "react";
+import { FormProvider, useField, useForm, useFormContext, useFormSelector, useWatch } from "el-form-react-hooks";
+
+type Values = { email: string; plan: string };
+
+export const EmailField = memo(function EmailField() {
+  const { form } = useFormContext<Values>();
+  const { error } = useField<Values, "email">("email");
+  return (
+    <label>Email <input {...form.register("email")} />
+      {error && <span role="alert">{error}</span>}
+    </label>
+  );
+});
+
+const PlanField = memo(function PlanField() {
+  const { form } = useFormContext<Values>();
+  useField<Values, "plan">("plan");
+  return <label>Plan <input {...form.register("plan")} /></label>;
+});
+
+const Summary = memo(function Summary() {
+  const plan = useWatch<Values, "plan">("plan");
+  const isDirty = useFormSelector((state) => state.isDirty);
+  return <output>{plan}{isDirty ? " (edited)" : ""}</output>;
+});
+
+export function AccountForm({ save }: { save: (data: Values) => void }) {
+  const form = useForm<Values>({ defaultValues: { email: "", plan: "starter" } });
+  return (
+    <FormProvider form={form}>
+      <form onSubmit={form.handleSubmit(save)}>
+        <EmailField /><PlanField /><Summary />
+        <button type="submit">Save</button>
+      </form>
+    </FormProvider>
+  );
+}
+\`\`\`
+
+A memoized field that calls form.register must also subscribe to its own path with useField or useWatch. Otherwise the input does not show new values.`,
+  },
+  {
+    key: "validation-modes",
+    title: "Validation modes: onBlur, onTouched, onChange and reValidateMode",
+    content: `A schema always runs on submit. The mode option decides whether it also runs while the user edits.
+
+- "onSubmit" (default): checks on submit only. Editing a field clears its error. The field is not checked again until the next submit.
+- "onBlur": checks a field when the user leaves it.
+- "onTouched": checks a field on its first blur, then on every change.
+- "onChange": checks on every change.
+- "all": checks on change and on blur.
+
+reValidateMode applies after the first submit and takes over from mode for edits. To check on submit first and then on every change, keep the default mode and set reValidateMode: "onChange".
+
+\`\`\`tsx
+import { useForm } from "el-form-react-hooks";
+import { z } from "zod";
+
+const schema = z.object({ email: z.string().email("Enter a valid email") });
+
+export function SignupForm({ save }: { save: (data: z.output<typeof schema>) => void }) {
+  const form = useForm({ schema, mode: "onTouched", defaultValues: { email: "" } });
+  return (
+    <form onSubmit={form.handleSubmit(save)} noValidate>
+      <label>Email <input {...form.register("email")} /></label>
+      {form.formState.errors.email && <p role="alert">{form.formState.errors.email}</p>}
+      <button type="submit">Sign up</button>
+    </form>
+  );
+}
+\`\`\`
+
+## Timing for a single event
+validators: { onBlur: check } and fieldValidators run on the named event, whatever the mode is. validateOn: "manual" turns off checks while editing. Call form.trigger("email") to check a field, or form.trigger() to check the whole form. Both resolve to a boolean.
+
+## Fields that depend on each other
+An edit reports only the edited field's own error. If a new start date puts the end date out of range, the end date's error appears when that field is checked or on submit.`,
+  },
+  {
+    key: "file-upload",
+    title: "File upload inputs",
+    content: `Use useForm for a file upload. The scaffold and the built-in AutoForm fields have no file type. Register the input and take name, ref, onChange and onBlur from the result. A file input cannot be controlled, so do not pass it a value. A single input stores a File or null. An input with the multiple attribute stores a File[].
+
+## Check size, type and count
+fileValidators accepts maxSize and minSize in bytes, maxFiles, minFiles, acceptedTypes (MIME types) and acceptedExtensions (lowercase, without a dot). These rules run when the user picks a file. They do not run on submit, so use the schema to make a file required. Check files again on the server.
+
+\`\`\`tsx
+import { useForm } from "el-form-react-hooks";
+import { z } from "zod";
+
+const schema = z.object({
+  title: z.string().min(1, "Enter a title"),
+  attachment: z.custom<File | null>().refine((file) => file !== null, "Choose a file"),
+});
+
+export function UploadForm({ upload }: { upload: (body: FormData) => Promise<void> }) {
+  const form = useForm({
+    schema,
+    defaultValues: { title: "", attachment: null },
+    fileValidators: {
+      attachment: { maxSize: 2 * 1024 * 1024, acceptedTypes: ["application/pdf"] },
+    },
+  });
+  const { name, ref, onChange, onBlur } = form.register("attachment");
+  const selected = form.watch("attachment");
+  const { errors, isSubmitting } = form.formState;
+
+  const submit = form.handleSubmit(async ({ title, attachment }) => {
+    const body = new FormData();
+    body.append("title", title);
+    if (attachment) body.append("attachment", attachment);
+    await upload(body);
+  });
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <label>Title <input {...form.register("title")} /></label>
+      <label>PDF <input type="file" accept="application/pdf" name={name} ref={ref} onChange={onChange} onBlur={onBlur} /></label>
+      {selected && <p>Selected: {selected.name}</p>}
+      {errors.attachment && <p role="alert">{errors.attachment}</p>}
+      <button type="submit" disabled={isSubmitting}>Upload</button>
+    </form>
+  );
+}
+\`\`\`
+
+## Rejected, removed and previewed files
+A rejected file is not stored. The previous file stays in the form and is still submitted, so show the stored file's name. form.clearFiles("attachment") removes the stored file, and form.removeFile("photos", 0) removes one of several. Neither empties the browser input, so change the input's key to let the user pick the same file again. After an image is picked, form.filePreview.attachment holds a data URL. It is null for other types.`,
+  },
+  {
+    key: "multi-step-forms",
+    title: "Multi-step forms and wizards",
+    content: `Keep one useForm call above all the steps. Values stay in the form when a step's inputs unmount. Before moving on, call form.trigger with the paths in the current step. It checks those fields against the full schema and resolves to a boolean.
+
+List every leaf path, such as "address.city". A parent path such as "address" does not report the errors of the fields inside it.
+
+\`\`\`tsx
+import { useState } from "react";
+import { useForm, type Path } from "el-form-react-hooks";
+import { z } from "zod";
+
+const schema = z.object({
+  email: z.string().email("Enter a valid email"),
+  address: z.object({ city: z.string().min(1, "Enter a city") }),
+});
+type Values = z.input<typeof schema>;
+const steps: Path<Values>[][] = [["email"], ["address.city"]];
+
+export function OnboardingWizard({ finish }: { finish: (data: z.output<typeof schema>) => void }) {
+  const [step, setStep] = useState(0);
+  const form = useForm({ schema, defaultValues: { email: "", address: { city: "" } } });
+  const isLast = step === steps.length - 1;
+  const cityError = form.getFieldState("address.city").error;
+
+  const submit = form.handleSubmit(finish, (errors) => {
+    const failed = steps.findIndex((paths) => paths.some((path) => path in errors));
+    if (failed >= 0) setStep(failed);
+  });
+
+  return (
+    <form
+      noValidate
+      onSubmit={async (event) => {
+        if (isLast) return submit(event);
+        event.preventDefault();
+        if (await form.trigger(steps[step])) setStep(step + 1);
+      }}
+    >
+      {step === 0 && (
+        <label key="email">Email <input type="email" {...form.register("email")} />
+          {form.formState.errors.email && <span role="alert">{form.formState.errors.email}</span>}
+        </label>
+      )}
+      {step === 1 && (
+        <label key="city">City <input {...form.register("address.city")} />
+          {cityError && <span role="alert">{cityError}</span>}
+        </label>
+      )}
+      {step > 0 && <button type="button" onClick={() => setStep(step - 1)}>Back</button>}
+      <button type="submit">{isLast ? "Finish" : "Next"}</button>
+    </form>
+  );
+}
+\`\`\`
+
+The Enter key submits the form, so the submit handler moves to the next step until the last one. The error callback returns the user to the first step with an error. To keep a draft across page loads, store form.watch() and pass it back as defaultValues.`,
+  },
+  {
+    key: "migration",
+    title: "Migrate from React Hook Form or Formik",
+    content: `register, handleSubmit, formState, watch, setValue, reset, trigger and setFocus have the same names as in React Hook Form. These parts differ:
+
+- resolver: zodResolver(schema) becomes schema. No resolver package is needed.
+- errors.email.message becomes formState.errors.email, which is a string. A nested error uses a flat key: errors["address.city"].
+- touchedFields becomes touched. dirtyFields uses flat path keys.
+- register takes only a path. Move required, min and other rules into the schema. A number input returns a number without valueAsNumber.
+- getValues() becomes form.watch().
+- reset(values) becomes reset({ values }).
+- setError("email", { message }) becomes setError("email", "message").
+- setValue(path, value) does not validate or clear an error. Call clearErrors, or trigger after the update has rendered.
+- There is no control object. useFieldArray({ name }) and useWatch(name) read the form from FormProvider. useFieldArray also accepts { name, form }.
+- Controller has no equivalent. Pass form.watch(path) and form.setValue(path, value) to the controlled component.
+- React Hook Form checks again on every change after a submit. El Form does not by default. Set reValidateMode: "onChange" to keep that behavior.
+
+\`\`\`tsx
+import { useForm } from "el-form-react-hooks";
+import { z } from "zod";
+
+const schema = z.object({ email: z.string().email("Enter a valid email") });
+
+export function MigratedForm({ save }: { save: (data: z.output<typeof schema>) => void }) {
+  const { register, handleSubmit, formState } = useForm({
+    schema,
+    reValidateMode: "onChange",
+    defaultValues: { email: "" },
+  });
+  return (
+    <form onSubmit={handleSubmit(save)} noValidate>
+      <label>Email <input {...register("email")} /></label>
+      {formState.errors.email && <p role="alert">{formState.errors.email}</p>}
+      <button type="submit">Save</button>
+    </form>
+  );
+}
+\`\`\`
+
+## From Formik
+initialValues becomes defaultValues. validationSchema becomes schema, and Yup schemas work. getFieldProps or the value, onChange and onBlur props become {...register("email")}. enableReinitialize becomes the reactive values option, with keepDirtyValues: true to protect edits. Field and FieldArray components become register and useFieldArray, or AutoForm.
+Full guide: https://elform.dev/docs/guides/migration`,
+  },
+  {
     key: "react-query",
     title: "Edit a TanStack Query record",
     content: `Install the adapter with TanStack Query v5.
@@ -179,7 +462,7 @@ Test a failing parse, a successful parsed save, and a refetch during editing. Se
 2. Call el_form_scaffold_form with {fields, api, theme, includeTest: true}. Omit theme for useform. In an SDK client, read response.structuredContent. Its code, schema and verification properties hold the TSX, portable schema and optional test. The text content is a fenced source preview. Save code and verification.testSource using the returned filenames and pass a typed onSubmit callback.
 3. Call el_form_validate_schema with {schema, sample}. Check valid, stage, and issues. Test a valid example and a failing example. Omit sample to check only the schema document.
 4. Send {issues} or a flat {errors} map to el_form_explain_validation_error. Follow each path, fix the value or rule, and rerun the same example.
-5. Run the consumer's TypeScript checker. Render the component, submit the invalid case, then correct it and assert the callback receives the expected parsed data.
+5. Run the generated submission test and the consumer's TypeScript checker. Render the component, submit the invalid case, then correct it and assert the callback receives the expected parsed data.
 
 The portable schema describes the scaffold's data. Check custom transforms, business rules and application integration in the actual React form. See https://elform.dev/docs/guides/ai-agents.`,
   },
@@ -208,13 +491,18 @@ export interface SearchHit {
 }
 
 // Queries often contain punctuation from copied calls, such as useFormContext().
-// Match full words and identifiers, then give rarer terms more weight.
+// Match full words and identifiers.
 const ignoredWords = new Set(
-  "a an and are as at be by can do does for from how i in is it my of on or should that the their to what when where which with".split(" ")
+  (
+    "a an and are as at be by can do does for from how i in is it my of on or should that the their to what when where which with " +
+    "also am any been being both but could did each had has have if into its just me more most must need no not only other our " +
+    "same so some still such than them then there these they this those us use used using was we were while will would you your"
+  ).split(" ")
 );
 
 function normalizeWord(word: string): string {
-  if (word.length > 5 && word.endsWith("ly")) return word.slice(0, -2);
+  // Continue after removing "ly", so asynchronously matches asynchronous.
+  if (word.length > 5 && word.endsWith("ly")) word = word.slice(0, -2);
   if (word.length > 4 && word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
   return word;
 }
@@ -225,35 +513,47 @@ function words(text: string): string[] {
     .map(normalizeWord);
 }
 
-const index = KNOWLEDGE.map(topic => ({
-  topic,
-  heading: new Set(words(topic.key + " " + topic.title)),
-  conceptualHeading: new Set(
-    [...topic.content.matchAll(/^#{1,3}\s+(.+)$/gm)].flatMap(([, heading]) => words(heading))
-  ),
-  body: new Set(words(topic.content)),
-}));
-const documentCount = new Map<string, number>();
-for (const { heading, body } of index) {
-  for (const word of new Set([...heading, ...body])) {
-    documentCount.set(word, (documentCount.get(word) ?? 0) + 1);
+// BM25 with its usual constants. Title and heading words count as repeated
+// body words, and long topics do not win by containing more words.
+const SATURATION = 1.2;
+const LENGTH_WEIGHT = 0.75;
+
+const index = KNOWLEDGE.map(topic => {
+  // Example components are full of generic words such as label, save and name.
+  // The prose around them names the APIs they show.
+  const prose = topic.content.replace(/```[\s\S]*?```/g, "");
+  const title = words(topic.key + " " + topic.title);
+  const headings = [...prose.matchAll(/^#{1,3}\s+(.+)$/gm)].flatMap(([, heading]) => words(heading));
+  const body = words(prose);
+  const counts = new Map<string, number>();
+  for (const word of [...title, ...title, ...title, ...headings, ...body]) {
+    counts.set(word, (counts.get(word) ?? 0) + 1);
   }
+  const length = [...counts.values()].reduce((sum, count) => sum + count, 0);
+  return { topic, counts, length, body: new Set(body) };
+});
+const averageLength = index.reduce((sum, { length }) => sum + length, 0) / index.length;
+const documentCount = new Map<string, number>();
+for (const { counts } of index) {
+  for (const word of counts.keys()) documentCount.set(word, (documentCount.get(word) ?? 0) + 1);
 }
 
 export function searchKnowledge(query: string): SearchHit[] {
   const key = query.trim().toLowerCase();
   const terms = [...new Set(words(query))].filter(word => documentCount.has(word));
-  if (!terms.length) return [];
 
   const hits: SearchHit[] = [];
-  for (const { topic, heading, conceptualHeading, body } of index) {
+  for (const { topic, counts, length, body } of index) {
     let score = 0;
     let bestWord = "";
     let bestWeight = 0;
     for (const word of terms) {
-      if (!heading.has(word) && !conceptualHeading.has(word) && !body.has(word)) continue;
-      const weight = 1 + Math.log((index.length + 1) / (documentCount.get(word)! + 1));
-      score += weight * (heading.has(word) ? 3 : conceptualHeading.has(word) ? 2 : 1);
+      const count = counts.get(word);
+      if (!count) continue;
+      const matches = documentCount.get(word)!;
+      const weight = Math.log(1 + (index.length - matches + 0.5) / (matches + 0.5));
+      score += weight * count * (SATURATION + 1) /
+        (count + SATURATION * (1 - LENGTH_WEIGHT + LENGTH_WEIGHT * length / averageLength));
       if (body.has(word) && weight > bestWeight) {
         bestWord = word;
         bestWeight = weight;
