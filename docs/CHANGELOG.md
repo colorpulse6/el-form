@@ -1,5 +1,12 @@
 # el-form-docs
 
+## 0.10.18
+
+### Patch Changes
+
+- Updated dependencies [bcb82a6]
+  - el-form-mcp@0.2.1
+
 ## 0.10.17
 
 ### Patch Changes
