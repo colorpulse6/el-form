@@ -1,5 +1,13 @@
 # el-form-react
 
+## 5.0.1
+
+### Patch Changes
+
+- Updated dependencies [f9c47b2]
+  - el-form-react-hooks@4.0.1
+  - el-form-react-components@5.0.1
+
 ## 5.0.0
 
 ### Major Changes
