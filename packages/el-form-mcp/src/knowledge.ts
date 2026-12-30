@@ -125,7 +125,7 @@ Render conditional fields from current values and define branch rules in the app
   {
     key: "field-arrays",
     title: "Repeating rows and order line items with useFieldArray",
-    content: `To add, remove, reorder or edit repeated rows, use a custom form and useFieldArray under a FormProvider. The scaffold accepts flat field descriptions. For nested line items define the object and array schema directly. Call useForm({ schema, defaultValues }) so input rows can hold strings while the submit callback receives parsed numbers.
+    content: `To add, remove, reorder or edit repeated rows, use a custom form and useFieldArray under a FormProvider. The scaffold tool generates a starting point: describe the rows with an array field and set api to useform for editable markup. It adds and removes rows. Add reordering yourself. Call useForm({ schema, defaultValues }) so input rows can hold strings while the submit callback receives parsed numbers.
 
 Use fields.map((field, index) => ...) with key={field.id}. Register the current index as a dotted path, for example "lines.0.quantity". Use a text input with inputMode="numeric" to retain "003" in the editor. Place a useField subscription at the row input to read its value, touched state and error.
 
@@ -135,16 +135,30 @@ Example: https://elform.dev/docs/guides/array-fields#submit-parsed-line-items`,
   {
     key: "field-types",
     title: "Field types",
-    content: `The scaffold tool supports text, email, password, number, textarea, checkbox, select, date, url and tel. Each field has a unique flat name. Supply select choices as an array of strings in the options property. Generated passwords require eight Unicode code points. A required checkbox accepts either boolean value. Add a consent rule in your application when it must be true.
+    content: `The scaffold tool supports text, email, password, number, textarea, checkbox, select, date, url, tel, object and array. Names are unique within their list and contain no dots. Supply select choices as an array of strings in the options property. Generated passwords require eight Unicode code points. A required checkbox accepts either boolean value. Add a consent rule in your application when it must be true.
 
   { "name": "role", "type": "select", "options": ["owner", "member"] }
+
+## Rules
+A number takes min, max and integer. A text, textarea, password or tel takes minLength and maxLength, counted in Unicode code points. An array takes minItems and maxItems. The generated Zod schema, JSON Schema and test all apply the same rules.
+
+  { "name": "seats", "type": "number", "integer": true, "min": 1, "max": 50 }
+
+## Nested objects and repeating rows
+An object groups its fields. An array repeats one row of its fields. Objects and arrays nest up to three levels, and a row cannot contain another array. A form can have 100 fields in total.
+
+  { "name": "billing", "type": "object", "fields": [{ "name": "city" }] }
+  { "name": "lines", "type": "array", "minItems": 1, "fields": [
+    { "name": "sku" }, { "name": "quantity", "type": "number", "min": 1 }] }
+
+A generated AutoForm with an array needs el-form-react-components 5.0.2 or later.
 
 AutoForm's React fields prop uses label/value option objects. The generator converts the tool input into React props.
 
   { name: "role", type: "select", label: "Role",
     options: [{ label: "Owner", value: "owner" }, { label: "Member", value: "member" }] }
 
-Additional field config keys include label, placeholder, colSpan, required, className and component. Put numeric and length constraints in your schema.`,
+Additional field config keys include label, placeholder, colSpan, required, className and component. In your own AutoForm, put numeric and length constraints in the schema.`,
   },
   {
     key: "schema-transforms",

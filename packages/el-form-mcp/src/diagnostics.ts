@@ -43,7 +43,90 @@ function normalisePath(value: unknown): Array<string | number> | undefined {
   return path;
 }
 
-function issueSuggestion(code: string, path: Array<string | number>): string {
+const COMMON_FORMATS: Record<string, string> = {
+  email: "a valid email address, such as ada@example.com",
+  url: "a complete URL, such as https://example.com",
+  uuid: "a valid UUID",
+  datetime: "an ISO date and time, such as 2026-02-28T09:30:00Z",
+  date: "a date in YYYY-MM-DD form",
+};
+
+function isLimit(value: unknown): value is number | string {
+  return typeof value === "number" || (typeof value === "string" && /^-?\d+$/.test(value));
+}
+
+function listChoices(value: unknown): string | undefined {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 8) return undefined;
+  const short = value.every((choice) => ["string", "number", "boolean"].includes(typeof choice) && String(choice).length <= 120);
+  return short ? value.map((choice) => JSON.stringify(choice)).join(", ") : undefined;
+}
+
+/** Zod 3 puts the measured kind in `type`. Zod 4 calls it `origin`. */
+function limitSuggestion(issue: Record<string, unknown>, target: string, bound: "minimum" | "maximum"): string | undefined {
+  const limit = issue[bound];
+  if (!isLimit(limit)) return undefined;
+  const kind = issue.origin ?? issue.type;
+  const words = issue.exact === true ? "exactly" : bound === "minimum" ? "at least" : "at most";
+  const units = (one: string) => (Number(limit) === 1 ? one : `${one}s`);
+  if (kind === "string") {
+    return bound === "minimum" && Number(limit) === 1
+      ? `Enter a value for ${target}.`
+      : `Use ${words} ${limit} ${units("character")} for ${target}.`;
+  }
+  if (kind === "array" || kind === "set") return `Provide ${words} ${limit} ${units("item")} in ${target}.`;
+  if (kind === "date") return `Use ${bound === "minimum" ? "a later" : "an earlier"} date for ${target}.`;
+  if (issue.exact !== true && issue.inclusive === false) return `Use a value ${bound === "minimum" ? "greater" : "less"} than ${limit} for ${target}.`;
+  return `Use a value of ${words} ${limit} for ${target}.`;
+}
+
+/**
+ * Suggest a repair from the details Zod attaches to an issue. Returns undefined
+ * when the code is not Zod's, or the detail it depends on is missing.
+ */
+function zodSuggestion(issue: Record<string, unknown>, code: string, target: string): string | undefined {
+  const expected = typeof issue.expected === "string" ? issue.expected : undefined;
+  switch (code) {
+    case "invalid_type":
+      // Zod 3 reports `received`. Zod 4 only describes it in the message.
+      if (issue.received === "undefined" || /received undefined|^Required$/.test(String(issue.message))) {
+        return `Provide a value for ${target}${expected ? ` of type ${expected}` : ""}. Check that its default value and registered name match the schema.`;
+      }
+      if (expected === "integer" || expected === "int") return `Use a whole number for ${target}.`;
+      if (expected === "number") return `Pass a number for ${target}, not text. A number input registered with El Form does this for you.`;
+      return expected ? `Use a value of type ${expected} for ${target}.` : undefined;
+    case "too_small": return limitSuggestion(issue, target, "minimum");
+    case "too_big": return limitSuggestion(issue, target, "maximum");
+    case "invalid_string":
+    case "invalid_format": {
+      const format = issue.format ?? issue.validation;
+      if (format === "regex") return `Match the schema's pattern for ${target}.`;
+      if (typeof format !== "string") return undefined;
+      const example = Object.prototype.hasOwnProperty.call(COMMON_FORMATS, format) ? COMMON_FORMATS[format] : undefined;
+      return example ? `For ${target}, enter ${example}.` : `Use the ${format} format for ${target}.`;
+    }
+    case "invalid_enum_value":
+    case "invalid_value":
+    case "invalid_literal":
+    case "invalid_union_discriminator": {
+      const choices = listChoices(issue.options ?? issue.values ?? (issue.expected === undefined ? undefined : [issue.expected]));
+      return choices ? `Use one of these values for ${target}: ${choices}.` : `Choose a value the schema allows for ${target}.`;
+    }
+    case "unrecognized_keys": {
+      const keys = listChoices(issue.keys);
+      return `Remove ${keys ?? "the unrecognised keys"} from ${target}, or define ${Array.isArray(issue.keys) && issue.keys.length === 1 ? "it" : "them"} in the schema.`;
+    }
+    case "not_multiple_of": {
+      const step = issue.divisor ?? issue.multipleOf;
+      return isLimit(step) ? `Use a multiple of ${step} for ${target}.` : undefined;
+    }
+    case "invalid_union": return `Make ${target} match one of the shapes the schema accepts.`;
+    case "invalid_date": return `Enter a real calendar date for ${target}.`;
+    case "custom": return `Satisfy the custom rule described in the message for ${target}. JSON Schema checks do not include custom rules, so rerun the Zod schema.`;
+    default: return undefined;
+  }
+}
+
+function issueSuggestion(issue: Record<string, unknown>, code: string, path: Array<string | number>): string {
   const target = path.length === 0 ? "the form" : `the ${path.join(".")} field`;
   switch (code) {
     case "required":
@@ -57,7 +140,7 @@ function issueSuggestion(code: string, path: Array<string | number>): string {
     case "additionalProperties":
       return "Remove the unrecognised field or allow it in the schema.";
     default:
-      return `Correct ${target} and try validation again.`;
+      return zodSuggestion(issue, code, target) ?? `Correct ${target} and try validation again.`;
   }
 }
 
@@ -142,7 +225,7 @@ export function explainErrors(args: Record<string, unknown>): ExplainErrorsResul
       message: value.message,
       suggestion: typeof value.suggestion === "string" && value.suggestion
         ? value.suggestion
-        : issueSuggestion(code, path),
+        : issueSuggestion(value, code, path),
     });
   }
   return { ok: true, issues };

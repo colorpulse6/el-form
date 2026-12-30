@@ -145,7 +145,7 @@ export function AgentPlayground() {
             value={source}
             onChange={(event) => { setSource(event.target.value); clearCopyStatus(); }}
           />
-          <span id={helpId} className={styles.hint}>A JSON array with flat, unique names. Select fields need an options array.</span>
+          <span id={helpId} className={styles.hint}>A JSON array of fields with unique names. Select fields need an options array. Object and array fields need a fields array.</span>
         </label>
 
         {result.issues.length > 0 ? (

@@ -42,7 +42,40 @@ The prompt `el_form_build_and_verify` takes a required string called `task`. It 
 
 ## Field descriptions
 
-Pass one to 100 fields with unique, flat names such as `email` or `deliveryDate`. The default type is `text`. Other types are `email`, `password`, `number`, `textarea`, `checkbox`, `select`, `date`, `url` and `tel`. A select takes `options` containing distinct, non-empty strings. Labels and option values are trimmed. Each may contain up to 120 characters. Add `label` for display text and `optional: true` for an optional field. Generated components export their Zod schema and accept an `onSubmit` callback. An empty optional control submits as `undefined`, including an empty number, date or select. A numeric zero and an unchecked checkbox submit as `0` and `false`. Passwords require eight characters, counted as Unicode code points. A date uses `YYYY-MM-DD` and must exist on the calendar. A required checkbox accepts either boolean value. To require consent, add a schema rule that checks for `true`.
+Pass one to 100 fields with unique names such as `email` or `deliveryDate`. Names cannot contain dots. The default type is `text`. Other types are `email`, `password`, `number`, `textarea`, `checkbox`, `select`, `date`, `url`, `tel`, `object` and `array`. A select takes `options` containing distinct, non-empty strings. Labels and option values are trimmed. Each may contain up to 120 characters. Add `label` for display text and `optional: true` for an optional field. Generated components export their Zod schema and accept an `onSubmit` callback. An empty optional control submits as `undefined`, including an empty number, date or select. A numeric zero and an unchecked checkbox submit as `0` and `false`. Passwords require eight characters unless you set `minLength`. Lengths count Unicode code points. A date uses `YYYY-MM-DD` and must exist on the calendar. A required checkbox accepts either boolean value. To require consent, add a schema rule that checks for `true`.
+
+### Rules
+
+| Types | Rules |
+| --- | --- |
+| `number` | `min`, `max`, `integer` |
+| `text`, `textarea`, `password`, `tel` | `minLength`, `maxLength` |
+| `array` | `minItems`, `maxItems` |
+
+The Zod schema, the JSON Schema and the generated test all apply the same rules. For any other rule, edit the generated Zod schema.
+
+### Nested objects and rows
+
+An `object` groups its `fields`. An `array` repeats one row of its `fields`:
+
+```json
+[
+  { "name": "billing", "type": "object", "fields": [{ "name": "city" }] },
+  {
+    "name": "lines",
+    "type": "array",
+    "minItems": 1,
+    "fields": [
+      { "name": "sku", "minLength": 3 },
+      { "name": "quantity", "type": "number", "integer": true, "min": 1 }
+    ]
+  }
+]
+```
+
+Objects and arrays nest up to three levels. A row cannot contain another array, or a direct field called `value`. The limit of 100 fields includes nested fields. An `object` or `array` cannot be optional: mark the fields inside an object as optional, and leave out `minItems` to accept no rows. The form starts with `minItems` rows. The `useform` output uses `useFieldArray` with buttons to add and remove rows. A generated AutoForm with an array needs `el-form-react-components` 5.0.2 or later.
+
+### Generated schemas and tests
 
 The JSON Schema describes portable input. Zod strips unknown object keys when it parses the submission. Treat a generated form as a two-stage acceptance gate. First, use `el_form_validate_schema` to check portable JSON input. Then run the exported Zod schema or rendered component to confirm the application's runtime validation and callback payload.
 
@@ -84,7 +117,7 @@ The function checks JSON Schema and returns the same `valid`, `stage` and `issue
 
 The checker uses JSON Schema Draft 2020-12 by default and supports explicitly declared Draft-07. Use local definitions for references. Samples keep their original types. Omit `sample` to check the schema alone. A JSON `null` in `sample` is a value to validate.
 
-A completed check can return `valid: false`. Inspect `stage` to find out whether the schema or sample needs repair. Malformed tool arguments set `isError: true`. Both report issues with `path`, `code`, `message` and `suggestion`. An empty path refers to the root. The path `["lines", 0, "quantity"]` refers to the first row's quantity.
+A completed check can return `valid: false`. Inspect `stage` to find out whether the schema or sample needs repair. Malformed tool arguments set `isError: true`. Both report issues with `path`, `code`, `message` and `suggestion`. Pass the `error.issues` array from Zod to `el_form_explain_validation_error` unchanged. Its details, such as `minimum`, `expected` and `options`, make the suggestions specific. An empty path refers to the root. The path `["lines", 0, "quantity"]` refers to the first row's quantity.
 
 The tool stops a check that runs for more than five seconds and returns `isError: true` with the code `check_timeout`. The `checkSchema` function has no time limit, so do not pass it untrusted patterns on a thread you need.
 

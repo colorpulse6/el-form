@@ -19,6 +19,7 @@ import {
   getStringChecks,
   getDef,
   getObjectShape,
+  setNestedValue,
 } from "el-form-core";
 import { FormSwitch, FormCase } from "./Form";
 import { DefaultField } from "./DefaultField";
@@ -100,16 +101,19 @@ const ArrayField: React.FC<ArrayFieldProps> = ({
       }
     }
 
-    // Handle object arrays
-    const emptyItem: any = {};
+    // Handle object arrays. Object fields inside a row are flattened to dotted
+    // names, so write each blank value at its nested path.
+    let emptyItem: any = {};
     fieldConfig.fields.forEach((field) => {
-      if (field.type === "array") {
-        emptyItem[field.name] = [];
-      } else if (field.type === "number") {
-        emptyItem[field.name] = 0;
-      } else {
-        emptyItem[field.name] = "";
-      }
+      const blank =
+        field.type === "array"
+          ? []
+          : field.type === "number"
+          ? 0
+          : field.type === "checkbox"
+          ? false
+          : "";
+      emptyItem = setNestedValue(emptyItem, field.name, blank);
     });
     return emptyItem;
   };
