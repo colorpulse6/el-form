@@ -109,7 +109,7 @@ const definitions: Tool[] = [
   },
   {
     name: "el_form_explain_validation_error",
-    description: "Turn El Form's flat errors map, or validation issues from Zod or the schema checker, into field paths and suggested fixes. Send one of errors or issues.",
+    description: "Turn El Form's flat errors map, or validation issues from Zod or the schema checker, into field paths and suggested fixes. Pass Zod's error.issues unchanged: details such as minimum, expected and options make the suggestions specific. Send one of errors or issues.",
     inputSchema: {
       type: "object",
       properties: {
