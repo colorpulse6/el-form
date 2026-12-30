@@ -16,29 +16,69 @@ performance. The thing to know for large forms: reading `formState` re-renders a
 component on **any** state change. El Form gives you selective subscriptions so a
 component only re-renders when the slice it cares about changes.
 
-## `useField` — subscribe to one field
+## Memoize the field components
 
-The simplest optimization. `useField(path)` returns `{ value, error, touched }`
-for a single field and re-renders only when that field changes — not when other
-fields do:
+The component that calls `useForm` re-renders on every edit, and React then
+re-renders its children too. A subscription hook cannot prevent that. Put fields
+in child components under a `FormProvider` and wrap them in `React.memo`:
 
 ```tsx
-import { useField } from "el-form-react-hooks";
+import { memo } from "react";
+import { FormProvider, useField, useForm, useFormContext } from "el-form-react-hooks";
 
-function EmailField() {
-  const { value, error, touched } = useField("email");
-  // re-renders only when "email" value/error/touched changes
+type Values = { email: string; plan: string };
+
+const EmailField = memo(function EmailField() {
+  const { form } = useFormContext<Values>();
+  const { error, touched } = useField<Values, "email">("email");
   return (
-    <>
-      <input value={value} readOnly />
-      {touched && error && <span>{error}</span>}
-    </>
+    <label>
+      Email <input {...form.register("email")} />
+      {touched && error && <span role="alert">{error}</span>}
+    </label>
+  );
+});
+
+const PlanField = memo(function PlanField() {
+  const { form } = useFormContext<Values>();
+  useField<Values, "plan">("plan");
+  return <label>Plan <input {...form.register("plan")} /></label>;
+});
+
+export function AccountForm({ save }: { save: (data: Values) => void }) {
+  const form = useForm<Values>({ defaultValues: { email: "", plan: "" } });
+  return (
+    <FormProvider form={form}>
+      <form onSubmit={form.handleSubmit(save)}>
+        <EmailField />
+        <PlanField />
+      </form>
+    </FormProvider>
   );
 }
 ```
 
-This pairs naturally with `FormProvider`, so each field component subscribes to
-its own slice instead of the whole form.
+Typing in `plan` now re-renders `AccountForm` and `PlanField`, but not
+`EmailField`. A memoized field that calls `form.register` must also subscribe to
+its own path, as both fields do here. Otherwise its input does not show new values.
+
+## `useField` — subscribe to one field
+
+`useField(path)` returns `{ value, error, touched }` for a single field. In a
+memoized component, it triggers a re-render only when that field changes:
+
+```tsx
+import { memo } from "react";
+import { useField } from "el-form-react-hooks";
+
+const EmailStatus = memo(function EmailStatus() {
+  const { value, error, touched } = useField("email");
+  // re-renders only when "email" value/error/touched changes
+  return <p>{touched && error ? error : `We will write to ${value}`}</p>;
+});
+```
+
+It needs a `FormProvider` above it.
 
 ## `useFormSelector` — subscribe to a derived slice
 
@@ -66,8 +106,8 @@ object/array each call but whose contents usually haven't changed.
 ## Why this matters
 
 A form that reads `formState` in 50 field components will re-render all 50 on
-every keystroke. The same form built with `useField` re-renders only the field
-being typed into. The difference is invisible on a login form and very visible
+every keystroke. The same form built with memoized `useField` components
+re-renders only the parent and the field being typed into. The difference is invisible on a login form and very visible
 on a large settings page.
 
 ## Other tips
@@ -78,8 +118,8 @@ on a large settings page.
 - **Debounce async validation.** Server checks should use `asyncDebounceMs` so
   you don't fire a request per keystroke — see
   [Async Validation](../guides/async-validation.md).
-- **Memoize custom field components** (`React.memo`) when they take stable props,
-  so a parent re-render doesn't cascade.
+- **Keep props stable.** `React.memo` only helps when a field's props do not change
+  on each parent render, so avoid passing new objects or inline functions.
 
 ## Next steps
 

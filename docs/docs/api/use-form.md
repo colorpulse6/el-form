@@ -1265,12 +1265,16 @@ form.clearFiles("avatar");
 const fileInfo = form.getFileInfo(file);
 console.log(fileInfo.size, fileInfo.type, fileInfo.lastModified);
 
-// Get file preview URL
-const previewUrl = form.getFilePreview(file);
+// Read a preview: a data URL for images, null for other files
+const previewUrl = await form.getFilePreview(file);
 
-// Access file previews
-console.log(form.filePreview); // { avatar: 'blob:...', document: 'blob:...' }
+// Previews of files picked through a registered input
+console.log(form.filePreview); // { avatar: 'data:image/png;base64,...', document: null }
 ```
+
+`filePreview` holds an entry only while its file is the field's value. The entry is
+`null` while an image loads. Files added with `addFile` or `setValue` get no
+automatic preview, so call `getFilePreview` for those.
 
 ## Usage Examples
 
