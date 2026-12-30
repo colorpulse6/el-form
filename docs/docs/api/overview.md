@@ -482,7 +482,7 @@ console.log(info.size, info.type, info.lastModified);
 #### `getFilePreview(file: File)`
 
 **Returns:** `Promise<string | null>`  
-**Description:** Generate a preview URL for a file (images only).
+**Description:** Read an image as a data URL. Resolves to `null` for other files.
 
 ```typescript
 const previewUrl = await getFilePreview(imageFile);
@@ -491,11 +491,11 @@ const previewUrl = await getFilePreview(imageFile);
 #### `filePreview`
 
 **Type:** `Partial<Record<keyof T, string | null>>`  
-**Description:** Object containing preview URLs for file fields.
+**Description:** Data URLs of images picked through a registered input. An entry is `null` while the image loads and for other file types.
 
 ```typescript
 console.log(filePreview.avatar); // Preview URL for avatar field
-console.log(filePreview.document); // Preview URL for document field
+console.log(filePreview.document); // null: a PDF has no preview
 
 // Use in JSX
 {
@@ -525,12 +525,12 @@ interface FormState<T extends Record<string, any>> {
   isSubmitted: boolean; // True after the first submit attempt; reset by reset()
   isSubmitSuccessful: boolean; // True when the last submit passed validation and the handler ran without throwing; reset by reset()
   submitCount: number; // Number of submit attempts; reset by reset()
+
+  // Tracking
+  isValidating: boolean; // Async validation in progress
+  dirtyFields: Partial<Record<string, boolean>>; // Changed fields, keyed by path such as "profile.name"
 }
 ```
-
-> Per-field dirty/touched maps are available via the `getDirtyFields()` /
-> `getTouchedFields()` methods on the form return value — they are not fields on
-> `formState`.
 
 ## Quick Usage Examples
 
@@ -545,11 +545,14 @@ const { register, handleSubmit, formState } = useForm({
 ### Form with File Upload
 
 ```typescript
-const { register, filePreview, addFile, clearFiles } = useForm({
+const { register, filePreview, clearFiles } = useForm<{
+  avatar: File | null;
+  name: string;
+}>({
   defaultValues: { avatar: null, name: "" },
 });
 
-// Access file preview
+// Show the picked image
 {
   filePreview.avatar && <img src={filePreview.avatar} alt="Preview" />;
 }

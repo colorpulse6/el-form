@@ -2,9 +2,13 @@
 
 `QueryForm` edits one cached record. Give it TanStack Query v5 options, your form schema, a function that converts the record to editable values, and a mutation that returns the saved record. The submit handler sends the schema’s parsed output to the mutation. A background refresh can update untouched fields while the user edits.
 
-This optional package is available in the local workspace. It requires React 18 or 19 and TanStack Query v5.
+```sh
+npm install el-form-react-query @tanstack/react-query
+```
 
-The [integration guide](../../docs/docs/guides/react-query.md) includes a reservation editor, error handling, and an example of editing a string and saving a number.
+It requires React 18 or 19 and TanStack Query v5.
+
+The [integration guide](https://elform.dev/docs/guides/react-query) includes a reservation editor, error handling, and an example of editing a string and saving a number.
 
 ## Concurrent saves
 

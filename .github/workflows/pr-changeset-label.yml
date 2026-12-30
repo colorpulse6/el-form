@@ -1,7 +1,10 @@
 name: PR Changeset Label
 
+# GitHub blocks pull_request_target by default in public repositories. A
+# pull_request token can only write for branches in this repository, so PRs from
+# forks are skipped.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review, edited]
 
 permissions:
@@ -10,6 +13,7 @@ permissions:
 
 jobs:
   label:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Label PR when changeset present
