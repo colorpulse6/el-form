@@ -198,6 +198,7 @@ describe("nested field descriptions", () => {
     ["an optional object", [{ name: "a", type: "object", optional: true, fields: child }], [0, "optional"], "Mark the fields inside the object as optional."],
     ["an array inside a row's object", [{ name: "a", type: "array", fields: [{ name: "b", type: "object", fields: [{ name: "c", type: "array", fields: child }] }] }], [0, "fields", 0, "fields", 0, "type"], "Generate the inner list as its own form, or see the field-arrays topic."],
     ["a row field called value", [{ name: "a", type: "array", fields: [{ name: "value" }] }], [0, "fields", 0, "name"], "Use a more specific name such as amount."],
+    ["a name that paths read as an index", [{ name: "a", type: "object", fields: [{ name: "Infinity" }] }], [0, "fields", 0, "name"], "Use camelCase such as email or deliveryDate. Avoid dots, brackets, Object.prototype names, and form. Use an object field for nested values."],
     ["a duplicate in one list", [{ name: "a", type: "object", fields: [...child, ...child] }], [0, "fields", 1, "name"], "Give every field in the same list a unique name."],
     ["four levels", [wrap(4)], [0, "fields", 0, "fields", 0, "fields", 0, "type"], "Move these fields up a level."],
     ["more than 100 fields in total", [{ name: "a", type: "object", fields: Array.from({ length: 100 }, (_, index) => ({ name: `f${index}` })) }], [], "Split the form into smaller parts."],

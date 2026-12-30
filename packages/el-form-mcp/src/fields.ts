@@ -44,8 +44,9 @@ export type FieldSpecValidation =
 const SAFE_FIELD_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 // Generated forms use ordinary object records for Zod shape, values, and
 // errors. Keep names that would shadow inherited members or the form-level
-// error slot out of that flat namespace.
-const RESERVED_FIELD_NAMES = new Set([...Object.getOwnPropertyNames(Object.prototype), "prototype", "form"]);
+// error slot out of that namespace. El Form reads a path segment that converts to
+// a number as an array index, and Infinity is the one identifier that does.
+const RESERVED_FIELD_NAMES = new Set([...Object.getOwnPropertyNames(Object.prototype), "prototype", "form", "Infinity"]);
 const FIELD_PROPERTIES = new Set([
   "name", "type", "label", "optional", "options", "min", "max", "integer", "minLength", "maxLength", "fields", "minItems", "maxItems",
 ]);
