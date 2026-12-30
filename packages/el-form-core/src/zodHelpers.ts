@@ -37,8 +37,12 @@ export function getTypeName(schema: AnyZodSchema): string | undefined {
   // If discriminator present, treat as DU regardless of version
   if (def.discriminator !== undefined) return "ZodDiscriminatedUnion";
 
-  // v4 uses lowercase tokens in def.type; v3 commonly stores def.typeName
-  const t = (def.type as string | undefined) || (def.typeName as string | undefined);
+  // v4 uses lowercase tokens in def.type; v3 stores def.typeName. A v3 array
+  // keeps its element schema in def.type, so only read that as a token when it
+  // is a string.
+  const t = (typeof def.type === "string" && def.type ? def.type : def.typeName) as
+    | string
+    | undefined;
 
   // If v3 style typeName already matches our legacy names, return it
   if (t && t.startsWith("Zod")) return t;

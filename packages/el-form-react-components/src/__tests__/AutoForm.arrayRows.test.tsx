@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { z } from "zod";
+import { z as installedZod } from "zod";
+import { z as zod3 } from "zod/v3";
 import { AutoForm } from "../AutoForm";
 
 afterEach(cleanup);
 
 const input = (name: string) => document.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
 
-describe("AutoForm added array rows", () => {
+describe.each([["installed Zod", installedZod], ["Zod 3", zod3]] as const)("AutoForm added array rows with %s", (_name, zod) => {
+  const z = zod as typeof installedZod;
+
   it("submits an untouched checkbox in a new row as false", async () => {
     const onSubmit = vi.fn();
     const schema = z.object({
